@@ -380,7 +380,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261209181114';
+const APP_V = '20261209181233';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -635,13 +635,15 @@ function miEquipo(cid){
 }
 /* No se usa "En juego" en ningún deporte: solo próximos y finalizados. */
 const noLive = cid => true;
+/* Orden: por grupo (A, B, C…; los playoffs al final) y dentro de cada grupo por horario. */
+const byGroup = (a, b) => (a.g ? 0 : 1) - (b.g ? 0 : 1) || (a.g || '').localeCompare(b.g || '') || (a.h || '').localeCompare(b.h || '') || (a.k || '').localeCompare(b.k || '');
 function viewFixture(){
-  const ms = S.partidos.filter(m => comp === 'all' || m.c === comp).sort((a,b) => a.h.localeCompare(b.h) || a.k.localeCompare(b.k));
+  const ms = S.partidos.filter(m => comp === 'all' || m.c === comp).sort(byGroup);
   const live = ms.filter(m => m.e === 'jugando'), next = ms.filter(m => m.e === 'prog'), done = ms.filter(m => m.e === 'final');
   const hideLive = noLive(comp) && !live.length;
   const sel = (hideLive && fixSel === 'live' ? null : fixSel) || (live.length ? 'live' : next.length ? 'next' : 'done');
   const opts = [['live','En juego',live],['next','Próximos',next],['done','Finalizados',done]].filter(o => !(hideLive && o[0] === 'live'));
-  const arr = sel === 'live' ? live : sel === 'next' ? next : done.slice().reverse();
+  const arr = sel === 'live' ? live : sel === 'next' ? next : done;
   const emptyMsg = {live:'No hay partidos en juego ahora.', next:'No quedan partidos por jugar.', done:'Todavía no terminó ningún partido.'}[sel];
   return `${editMode ? `<div class="toolbar"><button class="btn primary" data-act="newmatch">+ Agregar partido</button><span class="muted" style="align-self:center;font-size:13px">Tocá un partido para cargar el resultado</span></div>` : ''}
     <div class="seg subtabs" role="group" aria-label="Estado de los partidos">${opts.map(([k, l, a]) => `<button data-act="fixsel" data-id="${k}" aria-pressed="${sel === k}">${k === 'live' && a.length ? '<span class="dotlive"></span>' : ''}${l} <span class="cnt num">${a.length}</span></button>`).join('')}</div>
@@ -768,7 +770,7 @@ const resPend = {};
 function admRes(){
   const comps = S.comps; if (!comps.length) return '<div class="empty">No hay competencias.</div>';
   if (!comps.some(c => c.id === resComp)) resComp = comps[0].id;
-  const all = S.partidos.filter(m => m.c === resComp).slice().sort((a, b) => (a.h || '').localeCompare(b.h || '') || (a.k || '').localeCompare(b.k || ''));
+  const all = S.partidos.filter(m => m.c === resComp).slice().sort(byGroup);
   const ms = resFil === 'fin' ? all.filter(m => m.e === 'final') : resFil === 'todos' ? all : all.filter(m => m.e !== 'final');
   const cnt = {ahora:all.filter(m => m.e !== 'final').length, fin:all.filter(m => m.e === 'final').length, todos:all.length};
   const card = m => {
