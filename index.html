@@ -380,7 +380,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261209180547';
+const APP_V = '20261209180912';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -633,11 +633,14 @@ function miEquipo(cid){
     ${big}
     <div class="mine-stats">${pos ? `<span><b>${pos}°</b> Grupo ${esc(g.id)}</span>` : ''}<span><b class="num">${gw}-${gd}-${gl}</b> G-E-P</span><span><b class="num">${played.length}/${ms.length}</b> jugados</span><button class="link-btn" data-act="minetabla">Ver en la tabla</button></div></div>`;
 }
+/* En rugby no se usa "En juego": solo próximos y finalizados. */
+const noLive = cid => cid === 'rugby';
 function viewFixture(){
   const ms = S.partidos.filter(m => comp === 'all' || m.c === comp).sort((a,b) => a.h.localeCompare(b.h) || a.k.localeCompare(b.k));
   const live = ms.filter(m => m.e === 'jugando'), next = ms.filter(m => m.e === 'prog'), done = ms.filter(m => m.e === 'final');
-  const sel = fixSel || (live.length ? 'live' : next.length ? 'next' : 'done');
-  const opts = [['live','En juego',live],['next','Próximos',next],['done','Finalizados',done]];
+  const hideLive = noLive(comp) && !live.length;
+  const sel = (hideLive && fixSel === 'live' ? null : fixSel) || (live.length ? 'live' : next.length ? 'next' : 'done');
+  const opts = [['live','En juego',live],['next','Próximos',next],['done','Finalizados',done]].filter(o => !(hideLive && o[0] === 'live'));
   const arr = sel === 'live' ? live : sel === 'next' ? next : done.slice().reverse();
   const emptyMsg = {live:'No hay partidos en juego ahora.', next:'No quedan partidos por jugar.', done:'Todavía no terminó ningún partido.'}[sel];
   return `${editMode ? `<div class="toolbar"><button class="btn primary" data-act="newmatch">+ Agregar partido</button><span class="muted" style="align-self:center;font-size:13px">Tocá un partido para cargar el resultado</span></div>` : ''}
@@ -774,19 +777,19 @@ function admRes(){
     return `<div class="rs-card${e === 'jugando' ? ' live' : ''}${pend ? ' rs-pend' : ''}" id="rs_${m.id}">
       <div class="rs-h"><span class="num">${esc(m.h || '')} · ${esc(m.k || '')} · ${esc(m.f || '')}</span>${pend ? '<span style="color:var(--gold-d,#b8860b);font-weight:800">Sin guardar</span>' : e === 'final' ? '<span class="tag fin">Final</span>' : e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : ''}</div>
       ${row('l', rn(m, 'l').n, gl)}${row('v', rn(m, 'v').n, gv)}
-      <div class="rs-f"><div class="seg" role="group" aria-label="Estado">${[['prog','Prog.'],['jugando','En juego'],['final','Final']].map(([k, l]) => `<button data-act="rst" data-id="${m.id}" data-e="${k}" aria-pressed="${e === k}">${l}</button>`).join('')}</div><button class="btn primary" data-act="rsave" data-id="${m.id}"${pend ? '' : ' disabled'}>Guardar</button></div>
+      <div class="rs-f"><div class="seg" role="group" aria-label="Estado">${(noLive(m.c) ? [['prog','Próximo'],['final','Final']] : [['prog','Prog.'],['jugando','En juego'],['final','Final']]).map(([k, l]) => `<button data-act="rst" data-id="${m.id}" data-e="${k}" aria-pressed="${e === k}">${l}</button>`).join('')}</div><button class="btn primary" data-act="rsave" data-id="${m.id}"${pend ? '' : ' disabled'}>Guardar</button></div>
     </div>`;
   };
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${comps.map(c => `<button class="chip" data-act="rcomp" data-id="${c.id}" aria-pressed="${c.id === resComp}">${esc(c.nombre)}</button>`).join('')}</div>
-    <div class="seg subtabs" role="group" style="margin-top:10px">${[['ahora','En juego y próximos'],['fin','Finalizados'],['todos','Todos']].map(([k, l]) => `<button data-act="rfil" data-id="${k}" aria-pressed="${resFil === k}">${l} <span class="num" style="opacity:.6">${cnt[k]}</span></button>`).join('')}</div>
-    <p class="muted" style="font-size:13px;margin:10px 2px 0">Cargá el tanteador y tocá <b>Guardar</b>: se publica al instante para todos. Al sumar, el partido pasa solo a "En juego".${resComp === 'rugby' ? ' En rugby: <b>+5</b> try, <b>+2</b> conversión.' : ''}</p>
+    <div class="seg subtabs" role="group" style="margin-top:10px">${[['ahora', noLive(resComp) ? 'Próximos' : 'En juego y próximos'],['fin','Finalizados'],['todos','Todos']].map(([k, l]) => `<button data-act="rfil" data-id="${k}" aria-pressed="${resFil === k}">${l} <span class="num" style="opacity:.6">${cnt[k]}</span></button>`).join('')}</div>
+    <p class="muted" style="font-size:13px;margin:10px 2px 0">Cargá el tanteador y tocá <b>Guardar</b>: se publica al instante para todos. ${noLive(resComp) ? 'Al sumar, el partido pasa solo a "Final". <b>+5</b> try, <b>+2</b> conversión.' : 'Al sumar, el partido pasa solo a "En juego".'}</p>
     ${ms.length ? ms.map(card).join('') : '<div class="empty" style="margin-top:12px">No hay partidos acá.</div>'}`;
 }
 function resSet(id, patch){
   const m = S.partidos.find(x => x.id === id); if (!m) return;
   const p = resPend[id] = Object.assign(resPend[id] || {}, patch);
   const cur = {gl:'gl' in p ? p.gl : m.gl, gv:'gv' in p ? p.gv : m.gv, e:p.e || m.e};
-  if (('gl' in patch || 'gv' in patch) && cur.e === 'prog' && ((cur.gl || 0) + (cur.gv || 0)) > 0) p.e = 'jugando';
+  if (('gl' in patch || 'gv' in patch) && cur.e === 'prog' && ((cur.gl || 0) + (cur.gv || 0)) > 0) p.e = noLive(m.c) ? 'final' : 'jugando';
   if (['gl', 'gv', 'e'].every(k => (k in p ? p[k] : m[k]) === m[k] || (k !== 'e' && (p[k] == null ? null : +p[k]) === (m[k] == null ? null : +m[k])))) delete resPend[id];
 }
 async function saveResult(id){
@@ -1199,6 +1202,18 @@ async function mapaV2(){
     if (!error) { lastUpd = now; setBase(st); if (draft.sec && draft.sec.mapa) { delete draft.sec.mapa; commit(); } toast('Mapa nuevo cargado'); }
   } catch (e) { console.warn(e); }
 }
+async function rugbyNoLive(){
+  try {
+    const {error:e0} = await sb.from('adm_docs').insert({col:'adm', id:'rugby_nolive', data:{at:new Date().toISOString()}}); if (e0) return;
+    const {data:row} = await sb.from('tb_state').select('data').eq('id', 1).maybeSingle();
+    const st = clone(mustRow(row)); let n = 0;
+    st.partidos.forEach(m => { if (noLive(m.c) && m.e === 'jugando') { m.e = 'final'; n++; } });
+    if (!n) return;
+    const now = new Date().toISOString();
+    const {error} = await sb.from('tb_state').upsert({id:1, data:st, updated_at:now});
+    if (!error) { lastUpd = now; setBase(st); }
+  } catch (e) { console.warn(e); }
+}
 async function swapExample(key, oldName, match, fallback){
   try {
     const {error:e0} = await sb.from('adm_docs').upsert({col:'adm', id:key, data:{at:new Date().toISOString()}}); if (e0) return;
@@ -1514,7 +1529,7 @@ function openScore(id){
   panel.innerHTML = `<div class="sh-head"><h2>Resultado</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">×</button></div>
     <p class="muted" style="margin:0 0 6px;font-size:13px">${esc(m.h)} · ${esc(m.k)} · ${esc(m.f)}</p>
     ${side('l', L)}${side('v', V)}
-    <div class="seg" role="group" aria-label="Estado" style="margin:12px 0">${[['prog','Programado'],['jugando','En juego'],['final','Final']].map(([k, l]) => `<button data-act="scst" data-e="${k}" aria-pressed="${m.e === k}">${l}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Estado" style="margin:12px 0">${[['prog','Programado'],['jugando','En juego'],['final','Final']].filter(x => !(noLive(m.c) && x[0] === 'jugando')).map(([k, l]) => `<button data-act="scst" data-e="${k}" aria-pressed="${m.e === k}">${l}</button>`).join('')}</div>
     <div class="sh-actions"><button class="btn" data-act="editmatch" data-id="${m.id}">Datos del partido</button><button class="btn primary" data-act="scsave">Guardar</button></div>`;
   sheet.hidden = false;
 }
@@ -1788,7 +1803,7 @@ document.addEventListener('click', e => {
   else if (a === 'scst' && scoreCtx) { scoreCtx.e = b.dataset.e; panel.querySelectorAll('[data-act=scst]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
   else if (a === 'scsave' && scoreCtx) {
     const m = scoreCtx; m.gl = Number(document.getElementById('sc_l').value) || 0; m.gv = Number(document.getElementById('sc_v').value) || 0;
-    if (m.e === 'prog' && (m.gl || m.gv)) m.e = 'jugando';
+    if (m.e === 'prog' && (m.gl || m.gv)) m.e = noLive(m.c) ? 'final' : 'jugando';
     if (m.e === 'prog') { m.gl = null; m.gv = null; }
     setMatch(m); closeSheet(); toast('Resultado cargado. Tocá Publicar.');
   }
@@ -1901,7 +1916,7 @@ async function loadAdmin(){
   const r2 = await sb.from('admins').select('email').order('email'); admins = (r2.data || []).map(x => x.email);
   dbState = 'on'; render();
   if (A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
-  installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); await syncExample(); });
+  installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.rugby_nolive) await rugbyNoLive(); await syncExample(); });
   if (!adm.fix_arand) fixArand();
   else if (!adm.fix_avclean) sb.from('adm_docs').upsert({col:'adm', id:'fix_avclean', data:{at:new Date().toISOString()}}).then(r => { if (!r.error && (S.avisos || []).some(x => x.at < '2026-10-27T02:30:00Z')) avSave(list => list.filter(x => x.at >= '2026-10-27T02:30:00Z'), 'Avisos de prueba borrados'); });
   if (A.conv.length && !adm.convfix_urba2026) fixUrba2026();
