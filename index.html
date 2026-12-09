@@ -350,6 +350,19 @@ form{display:grid;gap:12px}
 .sc-ctrl input{width:80px;text-align:center;font-family:var(--display);font-weight:800;font-size:26px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:4px}
 .sc-ctrl button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-width:46px;height:46px;font-weight:700;font-size:16px}
 .seg{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px}
+.rs-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
+.rs-card.live{border-color:#d9412b;box-shadow:0 0 0 1px #d9412b inset}
+.rs-card.rs-pend{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.rs-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.rs-row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.rs-row .nm{flex:1;min-width:0;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs-row button{border:1px solid var(--line);background:var(--bg);border-radius:10px;width:44px;height:44px;font-weight:800;font-size:20px}
+.rs-row input{width:62px;height:44px;text-align:center;font-family:var(--display);font-weight:800;font-size:24px;border:1px solid var(--line);background:var(--bg);border-radius:10px}
+.rs-f{display:flex;gap:8px;align-items:center;margin-top:8px}
+.rs-f .seg{flex:1}
+.rs-f .btn{flex:none}
+.rs-f .btn:disabled{opacity:.35}
+.rs-row button.q{width:auto;padding:0 10px;font-size:16px}
 .seg button{flex:1;border:0;background:none;border-radius:7px;padding:9px 4px;font-weight:700;font-size:14px;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(130px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;max-width:calc(100% - 32px);text-align:center}
@@ -362,7 +375,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261209175024';
+const APP_V = '20261209175410';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -428,7 +441,7 @@ let comp = UI.comp || 'all';
 let adminTab = UI.adminTab || 'resumen';
 let myTeams = store.get('tb7s-mine') || {}, mineEdit = false, tablaSel = 'grupos', copaSel = null;
 let editMode = false, isAdmin = false, mapSel = null, placing = false, fixSel = null, teamSel = null;
-const saveUI = () => store.set('tb7s-ui', {tab, comp, adminTab});
+const saveUI = () => store.set('tb7s-ui', {tab, comp, adminTab, resComp, resFil});
 
 /* ---------- standings ---------- */
 const compById = id => S.comps.find(c => c.id === id);
@@ -726,16 +739,70 @@ const payState = x => x.bonif ? ['ok','Sin cargo'] : x.pagado ? ['ok','Pagado'] 
 const exTag = x => x.ejemplo ? '<span class="ex">ejemplo</span>' : '';
 function viewAdmin(){
   if (!isAdmin) return '<div class="empty">Esta sección es solo para la organización.</div>';
-  const tabs = [['resumen','Resumen'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja'],['avisos','Avisos']];
+  const tabs = [['resumen','Resumen'],['res','Resultados'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja'],['avisos','Avisos']];
   let body = '';
   if (dbState === 'off') body = '<div class="empty">No se pudieron cargar los datos. Revisá la conexión y volvé a abrir la sección.</div>';
   else if (adminTab === 'resumen') body = admResumen();
+  else if (adminTab === 'res') body = admRes();
   else if (adminTab === 'insc') body = admInsc();
   else if (adminTab === 'conv') body = admConv();
   else if (adminTab === 'avisos') body = admAvisos();
   else if (adminTab === 'fiesta') body = admFiesta();
   else body = admCaja();
   return `<div class="tabs2" role="group">${tabs.map(([k, l]) => `<button data-act="atab" data-id="${k}" aria-pressed="${adminTab === k}">${l}</button>`).join('')}</div>${body}`;
+}
+/* ===== Resultados: se cargan y se publican al toque, partido por partido ===== */
+var resComp = UI.resComp || null, resFil = UI.resFil || 'ahora';
+const resPend = {};
+function admRes(){
+  const comps = S.comps; if (!comps.length) return '<div class="empty">No hay competencias.</div>';
+  if (!comps.some(c => c.id === resComp)) resComp = comps[0].id;
+  const all = S.partidos.filter(m => m.c === resComp).slice().sort((a, b) => (a.h || '').localeCompare(b.h || '') || (a.k || '').localeCompare(b.k || ''));
+  const ms = resFil === 'fin' ? all.filter(m => m.e === 'final') : resFil === 'todos' ? all : all.filter(m => m.e !== 'final');
+  const cnt = {ahora:all.filter(m => m.e !== 'final').length, fin:all.filter(m => m.e === 'final').length, todos:all.length};
+  const card = m => {
+    const p = resPend[m.id] || {}, gl = 'gl' in p ? p.gl : m.gl, gv = 'gv' in p ? p.gv : m.gv, e = p.e || m.e, pend = Object.keys(p).length > 0;
+    const row = (side, name, val) => `<div class="rs-row"><span class="nm">${esc(name)}</span><button data-act="rsc" data-id="${m.id}" data-side="${side}" data-d="-1" aria-label="Restar">−</button><input data-rin="${m.id}|${side}" type="number" inputmode="numeric" min="0" value="${val == null ? '' : val}" placeholder="0" aria-label="Tantos de ${esc(name)}">${m.c === 'rugby' ? [2, 5].map(n => `<button class="q" data-act="rsc" data-id="${m.id}" data-side="${side}" data-d="${n}" aria-label="Sumar ${n}">+${n}</button>`).join('') : `<button data-act="rsc" data-id="${m.id}" data-side="${side}" data-d="1" aria-label="Sumar">+</button>`}</div>`;
+    return `<div class="rs-card${e === 'jugando' ? ' live' : ''}${pend ? ' rs-pend' : ''}" id="rs_${m.id}">
+      <div class="rs-h"><span class="num">${esc(m.h || '')} · ${esc(m.k || '')} · ${esc(m.f || '')}</span>${pend ? '<span style="color:var(--gold-d,#b8860b);font-weight:800">Sin guardar</span>' : e === 'final' ? '<span class="tag fin">Final</span>' : e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : ''}</div>
+      ${row('l', rn(m, 'l').n, gl)}${row('v', rn(m, 'v').n, gv)}
+      <div class="rs-f"><div class="seg" role="group" aria-label="Estado">${[['prog','Prog.'],['jugando','En juego'],['final','Final']].map(([k, l]) => `<button data-act="rst" data-id="${m.id}" data-e="${k}" aria-pressed="${e === k}">${l}</button>`).join('')}</div><button class="btn primary" data-act="rsave" data-id="${m.id}"${pend ? '' : ' disabled'}>Guardar</button></div>
+    </div>`;
+  };
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${comps.map(c => `<button class="chip" data-act="rcomp" data-id="${c.id}" aria-pressed="${c.id === resComp}">${esc(c.nombre)}</button>`).join('')}</div>
+    <div class="seg subtabs" role="group" style="margin-top:10px">${[['ahora','En juego y próximos'],['fin','Finalizados'],['todos','Todos']].map(([k, l]) => `<button data-act="rfil" data-id="${k}" aria-pressed="${resFil === k}">${l} <span class="num" style="opacity:.6">${cnt[k]}</span></button>`).join('')}</div>
+    <p class="muted" style="font-size:13px;margin:10px 2px 0">Cargá el tanteador y tocá <b>Guardar</b>: se publica al instante para todos. Al sumar, el partido pasa solo a "En juego".${resComp === 'rugby' ? ' En rugby: <b>+5</b> try, <b>+2</b> conversión.' : ''}</p>
+    ${ms.length ? ms.map(card).join('') : '<div class="empty" style="margin-top:12px">No hay partidos acá.</div>'}`;
+}
+function resSet(id, patch){
+  const m = S.partidos.find(x => x.id === id); if (!m) return;
+  const p = resPend[id] = Object.assign(resPend[id] || {}, patch);
+  const cur = {gl:'gl' in p ? p.gl : m.gl, gv:'gv' in p ? p.gv : m.gv, e:p.e || m.e};
+  if (('gl' in patch || 'gv' in patch) && cur.e === 'prog' && ((cur.gl || 0) + (cur.gv || 0)) > 0) p.e = 'jugando';
+  if (['gl', 'gv', 'e'].every(k => (k in p ? p[k] : m[k]) === m[k] || (k !== 'e' && (p[k] == null ? null : +p[k]) === (m[k] == null ? null : +m[k])))) delete resPend[id];
+}
+async function saveResult(id){
+  const p = resPend[id]; if (!p) return;
+  const btn = document.querySelector(`[data-act=rsave][data-id="${id}"]`); if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+  for (let i = 0; i < 4; i++) {
+    try {
+      const {data:row, error:e1} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle(); if (e1) throw e1;
+      const st = clone(mustRow(row)), m = st.partidos.find(x => x.id === id); if (!m) { toast('Ese partido ya no existe.'); delete resPend[id]; render(); return; }
+      if ('gl' in p) m.gl = p.gl == null || p.gl === '' ? null : Math.max(0, +p.gl || 0);
+      if ('gv' in p) m.gv = p.gv == null || p.gv === '' ? null : Math.max(0, +p.gv || 0);
+      if (p.e) m.e = p.e;
+      if (m.e === 'prog') { m.gl = null; m.gv = null; } else { if (m.gl == null) m.gl = 0; if (m.gv == null) m.gv = 0; }
+      const now = new Date().toISOString();
+      const {data:up, error:e2} = await sb.from('tb_state').update({data:st, updated_at:now}).eq('id', 1).eq('updated_at', row.updated_at).select('updated_at');
+      if (e2) throw e2;
+      if (!up || !up.length) continue; /* otro organizador guardó justo antes: se vuelve a leer y se reintenta */
+      delete resPend[id];
+      if (draft.m[id]) { ['gl', 'gv', 'e'].forEach(k => delete draft.m[id][k]); if (!Object.keys(draft.m[id]).length) delete draft.m[id]; commit(); }
+      lastUpd = now; setBase(st); toast('Guardado: ' + rn(m, 'l').n + ' ' + (m.gl ?? '-') + ' - ' + (m.gv ?? '-') + ' ' + rn(m, 'v').n);
+      return;
+    } catch (e) { break; }
+  }
+  toast('No se pudo guardar. Revisá la conexión y probá de nuevo.'); render();
 }
 function barList(map, total){
   const e = Object.entries(map).filter(x => x[1] > 0).sort((a,b) => b[1] - a[1]);
@@ -1716,6 +1783,11 @@ document.addEventListener('click', e => {
   else if (a === 'discard') arm(b, '¿Seguro?', () => { draft = newDraft(); store.del(DKEY); S = applyDraft(BASE, draft); render(); toast('Cambios descartados'); });
   else if (a === 'fdel' && formCtx && formCtx.onDelete) arm(b, 'Tocá de nuevo para eliminar', formCtx.onDelete);
   else if (a === 'atab') { adminTab = id; saveUI(); render(); }
+  else if (a === 'rcomp') { resComp = id; saveUI(); render(); }
+  else if (a === 'rfil') { resFil = id; saveUI(); render(); }
+  else if (a === 'rsc') { const m = S.partidos.find(x => x.id === id); if (!m) return; const k = b.dataset.side === 'l' ? 'gl' : 'gv', p = resPend[id] || {}, cur = (k in p ? p[k] : m[k]) || 0; resSet(id, {[k]:Math.max(0, +cur + Number(b.dataset.d))}); render(); }
+  else if (a === 'rst') { resSet(id, {e:b.dataset.e}); render(); }
+  else if (a === 'rsave') saveResult(id);
   else if (a === 'newinsc') inscForm(null);
   else if (a === 'editinsc') inscForm(A.insc.find(x => x.id === id));
   else if (a === 'pay') { const x = A.insc.find(y => y.id === id); if (x && db) db.collection(COL.insc).doc(id).update({pagado:!x.pagado}).catch(() => toast('No se pudo actualizar.')); }
@@ -1770,6 +1842,7 @@ document.addEventListener('pointerup', () => {
 });
 document.addEventListener('pointercancel', () => { drag = null; });
 document.addEventListener('input', e => {
+  if (e.target.dataset && e.target.dataset.rin) { const [id, side] = e.target.dataset.rin.split('|'); resSet(id, {[side === 'l' ? 'gl' : 'gv']:e.target.value === '' ? null : +e.target.value}); const card = document.getElementById('rs_' + id), sv = card && card.querySelector('[data-act=rsave]'); if (card) card.classList.toggle('rs-pend', !!resPend[id]); if (sv) sv.disabled = !resPend[id]; return; }
   if (e.target.id === 'av_txt') { avDraft.txt = e.target.value; const pv = document.querySelector('.av-prev'); const html = avDraft.txt.trim() ? avisoHtml({id:'prev', txt:avDraft.txt.trim(), tipo:avDraft.tipo, at:new Date().toISOString()}, {noX:true}) : '';
     if (pv && html) pv.innerHTML = html; else if (!!pv !== !!html) { const pos = e.target.selectionStart; render(); const ta = document.getElementById('av_txt'); if (ta) { ta.focus(); try { ta.setSelectionRange(pos, pos); } catch (er) {} } } }
 });
