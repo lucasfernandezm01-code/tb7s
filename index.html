@@ -266,6 +266,11 @@ tr.tm-row td{padding:0 10px 10px;background:var(--sea-soft);white-space:normal;t
 .mlab.d{background:#12324F;color:#FFFFFF}
 .mlab.o{background:#F5A61A;color:#1B1200}
 .mlab.sel{outline:.3em solid #F5A61A;outline-offset:.1em}
+.mlab.p{width:3.4cqw;height:3.4cqw;padding:0;border-radius:50%;background:#F5A61A;border:.5cqw solid #fff;font-size:0;transform:translate(-50%,-50%)}
+.mring{position:absolute;width:10cqw;height:10cqw;border-radius:50%;border:.9cqw solid #F5A61A;transform:translate(-50%,-50%);box-shadow:0 0 0 .5cqw #fff,0 0 0 200vmax rgba(11,42,68,.38);animation:mpulse 1.3s ease-in-out infinite;pointer-events:none}
+@keyframes mpulse{50%{transform:translate(-50%,-50%) scale(1.22)}}
+.mtag{position:absolute;transform:translate(-50%,calc(-100% - 7cqw));background:#F5A61A;color:#1B1200;font-family:var(--display);font-weight:800;font-size:3.6cqw;padding:.3em .75em;border-radius:.5em;white-space:nowrap;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+@media (prefers-reduced-motion:reduce){.mring{animation:none}}
 .mapwrap.editing .mlab{touch-action:none;outline:.14em dashed rgba(255,255,255,.9);outline-offset:.12em;cursor:grab}
 .mapwrap.placing{cursor:crosshair}
 .mapwrap.placing::after{content:"Tocá el mapa donde va el recuadro";position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#F5A61A;color:#1B1200;padding:6px 12px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap}
@@ -375,7 +380,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261209175410';
+const APP_V = '20261209180547';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -415,6 +420,8 @@ const store = {
 let draft = store.get(DKEY);
 const newDraft = () => ({m:{}, esc:{}, sec:{}, grp:{}});
 if (!draft || !draft.esc) draft = newDraft();
+/* Un borrador del mapa viejo no puede pisar el mapa nuevo. */
+if (draft.sec && draft.sec.mapa && !((draft.sec.mapa.labels || []).some(l => l.st === 'p'))) { delete draft.sec.mapa; store.set(DKEY, draft); }
 /* Los borradores guardan solo lo que cambió (no copias enteras), así un borrador viejo nunca pisa lo que publicó otro. */
 function applyDraft(base, d){
   const s = clone(base);
@@ -707,10 +714,11 @@ function viewAgenda(){
 function viewMapa(){
   const labs = (S.mapa && S.mapa.labels) || [];
   const q = encodeURIComponent((S.evento.sede || '') + ' ' + (S.evento.direccion || ''));
-  return `<section class="stack"><h2 class="sec-title">Mapa del evento<small>${labs.length} lugares</small></h2>
+  return `<section class="stack"><h2 class="sec-title">Mapa del evento<small>${labs.length} lugares</small></h2>${labs.some(l => l.st === 'p') && !editMode ? '<p class="muted" style="margin:-4px 0 0;font-size:13px">Tocá un lugar de la lista y te lo marcamos en el mapa.</p>' : ''}
     ${editMode ? `<div class="toolbar"><button class="btn primary" data-act="addlab">${placing ? 'Cancelar' : '+ Agregar recuadro'}</button><span class="muted" style="align-self:center;font-size:13px">Arrastrá un recuadro para moverlo. Tocalo para editarlo o borrarlo.</span></div>` : ''}
-    <div class="mapwrap${editMode ? ' editing' : ''}${placing ? ' placing' : ''}" id="mapwrap"><img src="mapa.jpg" alt="Mapa del predio del Torcuato Beach Seven" width="900" height="1124" draggable="false">
-      ${labs.map(l => `<button class="mlab ${esc(l.st || 'l')}${mapSel === l.id ? ' sel' : ''}" data-lab="${esc(l.id)}" style="left:${+l.x}%;top:${+l.y}%;--r:${+l.r || 0}deg">${esc(l.n)}${l.sub ? `<small>${esc(l.sub)}</small>` : ''}</button>`).join('')}
+    <div class="mapwrap${editMode ? ' editing' : ''}${placing ? ' placing' : ''}" id="mapwrap"><img src="mapa.jpg" alt="Mapa del predio del Torcuato Beach Seven" width="1200" height="1500" draggable="false">
+      ${(() => { const sl = labs.find(l => l.id === mapSel && l.st === 'p'); return sl && !editMode ? `<div class="mring" style="left:${+sl.x}%;top:${+sl.y}%"></div><div class="mtag" style="left:${Math.max(14, Math.min(86, +sl.x))}%;top:${Math.max(12, +sl.y)}%">${esc(sl.n)}</div>` : ''; })()}
+      ${labs.filter(l => l.st !== 'p' || editMode).map(l => `<button class="mlab ${esc(l.st || 'l')}${mapSel === l.id ? ' sel' : ''}" data-lab="${esc(l.id)}" style="left:${+l.x}%;top:${+l.y}%;--r:${+l.r || 0}deg">${esc(l.n)}${l.sub ? `<small>${esc(l.sub)}</small>` : ''}</button>`).join('')}
     </div>
     <div class="zlist">${labs.map(l => `<button data-act="labsel" data-id="${esc(l.id)}"><span${mapSel === l.id ? ' style="font-weight:700;color:var(--sea)"' : ''}>${esc(l.n)}${l.sub ? ` <span class="muted">· ${esc(l.sub)}</span>` : ''}</span></button>`).join('')}</div>
     <p style="margin:0;font-size:14px">${esc(S.evento.sede)} · ${esc(S.evento.direccion)} — <a class="link" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Cómo llegar</a></p>
@@ -1179,6 +1187,18 @@ async function staticCrests(){
     if (!error) { lastUpd = now; setBase(st); }
   } catch (e) { console.warn(e); }
 }
+/* 09/12: mapa nuevo; los lugares se marcan en el mapa al tocarlos en la lista. */
+const MAPA_V2 = [{"id": "m1", "n": "Ingreso", "sub": "", "x": 11.6, "y": 84.9, "r": 0, "st": "p"}, {"id": "m2", "n": "Estacionamiento", "sub": "", "x": 6.4, "y": 43.1, "r": 0, "st": "p"}, {"id": "m3", "n": "Estacionamiento Rugby", "sub": "", "x": 12.2, "y": 24.4, "r": 0, "st": "p"}, {"id": "m4", "n": "Estacionamiento Hockey / Fútbol", "sub": "", "x": 11.3, "y": 61.7, "r": 0, "st": "p"}, {"id": "m5", "n": "Sector Fiesta", "sub": "", "x": 36.5, "y": 20.4, "r": 0, "st": "p"}, {"id": "m6", "n": "Fan Zone", "sub": "", "x": 24.3, "y": 39.0, "r": 0, "st": "p"}, {"id": "m7", "n": "Fútbol 5 y 6", "sub": "", "x": 26.7, "y": 33.4, "r": 0, "st": "p"}, {"id": "m8", "n": "Fútbol 1 a 4", "sub": "", "x": 20.3, "y": 51.5, "r": 0, "st": "p"}, {"id": "m9", "n": "Rugby 1", "sub": "", "x": 50.4, "y": 39.9, "r": 0, "st": "p"}, {"id": "m10", "n": "Rugby 2", "sub": "", "x": 67.8, "y": 21.8, "r": 0, "st": "p"}, {"id": "m11", "n": "Rugby 3", "sub": "", "x": 74.2, "y": 32.0, "r": 0, "st": "p"}, {"id": "m12", "n": "Rugby 4", "sub": "", "x": 80.6, "y": 40.8, "r": 0, "st": "p"}, {"id": "m13", "n": "Rugby 5", "sub": "", "x": 38.8, "y": 38.0, "r": 0, "st": "p"}, {"id": "m14", "n": "Hockey 1", "sub": "", "x": 44.1, "y": 58.9, "r": 0, "st": "p"}, {"id": "m15", "n": "Hockey 2", "sub": "", "x": 31.9, "y": 56.4, "r": 0, "st": "p"}, {"id": "m16", "n": "Pileta", "sub": "", "x": 32.8, "y": 46.8, "r": 0, "st": "p"}, {"id": "m17", "n": "Parrilla y baños", "sub": "", "x": 41.7, "y": 48.5, "r": 0, "st": "p"}, {"id": "m18", "n": "Shop", "sub": "", "x": 49.9, "y": 50.8, "r": 0, "st": "p"}, {"id": "m19", "n": "Bar", "sub": "", "x": 61.4, "y": 39.9, "r": 0, "st": "p"}, {"id": "m20", "n": "Vestuario damas", "sub": "", "x": 58.0, "y": 46.8, "r": 0, "st": "p"}, {"id": "m21", "n": "Gimnasio", "sub": "", "x": 59.7, "y": 19.0, "r": 0, "st": "p"}, {"id": "m22", "n": "Quincho", "sub": "", "x": 70.1, "y": 13.7, "r": 0, "st": "p"}, {"id": "m23", "n": "Tercer tiempo (3T)", "sub": "", "x": 71.9, "y": 9.3, "r": 0, "st": "p"}, {"id": "m24", "n": "Alojamiento", "sub": "", "x": 37.1, "y": 87.7, "r": 0, "st": "p"}];
+async function mapaV2(){
+  try {
+    const {error:e0} = await sb.from('adm_docs').insert({col:'adm', id:'mapa_v2', data:{at:new Date().toISOString()}}); if (e0) return;
+    const {data:row} = await sb.from('tb_state').select('data').eq('id', 1).maybeSingle();
+    const st = clone(mustRow(row)); st.mapa = Object.assign({}, st.mapa || {}, {labels:MAPA_V2});
+    const now = new Date().toISOString();
+    const {error} = await sb.from('tb_state').upsert({id:1, data:st, updated_at:now});
+    if (!error) { lastUpd = now; setBase(st); if (draft.sec && draft.sec.mapa) { delete draft.sec.mapa; commit(); } toast('Mapa nuevo cargado'); }
+  } catch (e) { console.warn(e); }
+}
 async function swapExample(key, oldName, match, fallback){
   try {
     const {error:e0} = await sb.from('adm_docs').upsert({col:'adm', id:key, data:{at:new Date().toISOString()}}); if (e0) return;
@@ -1535,12 +1555,12 @@ function agForm(i){
   }, onDelete: isNew ? null : () => { const arr = clone(S.itinerario); arr.splice(i, 1); draft.sec.itinerario = arr; commit(); closeSheet(); }});
 }
 function labForm(id, pos){
-  const isNew = !id, cur = isNew ? {n:'', sub:'', st:'l', r:0} : S.mapa.labels.find(x => x.id === id);
+  const isNew = !id, cur = isNew ? {n:'', sub:'', st:'p', r:0} : S.mapa.labels.find(x => x.id === id);
   if (!cur) return;
   openForm({title: isNew ? 'Nuevo recuadro' : 'Editar recuadro', fields:[
     {k:'n', label:'Nombre', value:cur.n, ph:'Rugby 6, Baños, Enfermería…'},
     {k:'sub', label:'Subtítulo (opcional)', value:cur.sub, ph:'lado Fútbol'},
-    {k:'st', label:'Color', type:'select', options:[['l','Blanco'],['d','Azul oscuro'],['o','Naranja']], value:cur.st || 'l', half:true},
+    {k:'st', label:'Color', type:'select', options:[['p','Marcador (se ve al tocarlo en la lista)'],['l','Recuadro blanco'],['d','Recuadro azul'],['o','Recuadro naranja']], value:cur.st || 'l', half:true},
     {k:'r', label:'Inclinación', type:'select', options:[-20,-15,-10,-5,0,5,10,15,20].map(a => [String(a), (a > 0 ? '+' : '') + a + '°']), value:String(cur.r || 0), half:true}
   ], onSave: v => {
     if (!v.n) { toast('Poné un nombre.'); return; }
@@ -1778,7 +1798,7 @@ document.addEventListener('click', e => {
   else if (a === 'newag') agForm(null);
   else if (a === 'editag') agForm(Number(b.dataset.i));
   else if (a === 'addlab') { placing = !placing; render(); }
-  else if (a === 'labsel') { mapSel = mapSel === id ? null : id; render(); }
+  else if (a === 'labsel') { mapSel = mapSel === id ? null : id; render(); if (mapSel) { const w = document.getElementById('mapwrap'); if (w) { const r = w.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) w.scrollIntoView({behavior:'smooth', block:'start'}); } } }
   else if (a === 'publish') publish();
   else if (a === 'discard') arm(b, '¿Seguro?', () => { draft = newDraft(); store.del(DKEY); S = applyDraft(BASE, draft); render(); toast('Cambios descartados'); });
   else if (a === 'fdel' && formCtx && formCtx.onDelete) arm(b, 'Tocá de nuevo para eliminar', formCtx.onDelete);
@@ -1881,7 +1901,7 @@ async function loadAdmin(){
   const r2 = await sb.from('admins').select('email').order('email'); admins = (r2.data || []).map(x => x.email);
   dbState = 'on'; render();
   if (A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
-  installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); await syncExample(); });
+  installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); await syncExample(); });
   if (!adm.fix_arand) fixArand();
   else if (!adm.fix_avclean) sb.from('adm_docs').upsert({col:'adm', id:'fix_avclean', data:{at:new Date().toISOString()}}).then(r => { if (!r.error && (S.avisos || []).some(x => x.at < '2026-10-27T02:30:00Z')) avSave(list => list.filter(x => x.at >= '2026-10-27T02:30:00Z'), 'Avisos de prueba borrados'); });
   if (A.conv.length && !adm.convfix_urba2026) fixUrba2026();
