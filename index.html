@@ -355,6 +355,9 @@ form{display:grid;gap:12px}
 .sc-ctrl input{width:80px;text-align:center;font-family:var(--display);font-weight:800;font-size:26px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:4px}
 .sc-ctrl button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-width:46px;height:46px;font-weight:700;font-size:16px}
 .seg{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px}
+.grp-h{display:flex;align-items:center;gap:10px;margin:18px 2px 2px;font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.grp-h::after{content:'';flex:1;height:2px;background:var(--line);border-radius:2px}
+.grp-h:first-child{margin-top:4px}
 .rs-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px}
 .rs-card.live{border-color:#d9412b;box-shadow:0 0 0 1px #d9412b inset}
 .rs-card.rs-pend{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
@@ -380,7 +383,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261209181233';
+const APP_V = '20261209181503';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -636,6 +639,9 @@ function miEquipo(cid){
 /* No se usa "En juego" en ningún deporte: solo próximos y finalizados. */
 const noLive = cid => true;
 /* Orden: por grupo (A, B, C…; los playoffs al final) y dentro de cada grupo por horario. */
+const grpKey = m => m.g ? 'Grupo ' + m.g : 'Playoffs';
+/* Lista con un título por grupo (Grupo A, Grupo B… y Playoffs). */
+const withHeads = (arr, fn) => { let last = null; return arr.map(m => { const k = grpKey(m), h = k !== last ? `<h3 class="grp-h">${esc(k)}</h3>` : ''; last = k; return h + fn(m); }).join(''); };
 const byGroup = (a, b) => (a.g ? 0 : 1) - (b.g ? 0 : 1) || (a.g || '').localeCompare(b.g || '') || (a.h || '').localeCompare(b.h || '') || (a.k || '').localeCompare(b.k || '');
 function viewFixture(){
   const ms = S.partidos.filter(m => comp === 'all' || m.c === comp).sort(byGroup);
@@ -648,7 +654,7 @@ function viewFixture(){
   return `${editMode ? `<div class="toolbar"><button class="btn primary" data-act="newmatch">+ Agregar partido</button><span class="muted" style="align-self:center;font-size:13px">Tocá un partido para cargar el resultado</span></div>` : ''}
     <div class="seg subtabs" role="group" aria-label="Estado de los partidos">${opts.map(([k, l, a]) => `<button data-act="fixsel" data-id="${k}" aria-pressed="${sel === k}">${k === 'live' && a.length ? '<span class="dotlive"></span>' : ''}${l} <span class="cnt num">${a.length}</span></button>`).join('')}</div>
     ${miEquipo(comp)}
-    ${ms.length ? (arr.length ? `<section class="stack">${arr.map(matchCard).join('')}</section>` : `<div class="empty">${emptyMsg}</div>`) : '<div class="empty">Todavía no hay partidos cargados para esta competencia.</div>'}`;
+    ${ms.length ? (arr.length ? `<section class="stack">${withHeads(arr, matchCard)}</section>` : `<div class="empty">${emptyMsg}</div>`) : '<div class="empty">Todavía no hay partidos cargados para esta competencia.</div>'}`;
 }
 function teamMatches(c, team){
   const ms = S.partidos.filter(m => m.c === c.id).map(m => ({m, L:rn(m, 'l').n, V:rn(m, 'v').n})).filter(x => x.L === team || x.V === team)
@@ -785,7 +791,7 @@ function admRes(){
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${comps.map(c => `<button class="chip" data-act="rcomp" data-id="${c.id}" aria-pressed="${c.id === resComp}">${esc(c.nombre)}</button>`).join('')}</div>
     <div class="seg subtabs" role="group" style="margin-top:10px">${[['ahora', noLive(resComp) ? 'Próximos' : 'En juego y próximos'],['fin','Finalizados'],['todos','Todos']].map(([k, l]) => `<button data-act="rfil" data-id="${k}" aria-pressed="${resFil === k}">${l} <span class="num" style="opacity:.6">${cnt[k]}</span></button>`).join('')}</div>
     <p class="muted" style="font-size:13px;margin:10px 2px 0">Cargá el resultado y tocá <b>Guardar</b>: se publica al instante para todos. Poné el resultado final: el partido pasa solo a "Final".</p>
-    ${ms.length ? ms.map(card).join('') : '<div class="empty" style="margin-top:12px">No hay partidos acá.</div>'}`;
+    ${ms.length ? withHeads(ms, card) : '<div class="empty" style="margin-top:12px">No hay partidos acá.</div>'}`;
 }
 function resSet(id, patch){
   const m = S.partidos.find(x => x.id === id); if (!m) return;
