@@ -383,7 +383,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261210004834';
+const APP_V = '20261210103102';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -742,12 +742,12 @@ function viewMapa(){
 
 /* ---------- admin data (db, editors only) ---------- */
 let db = null, dbState = 'idle';
-const A = {prev:{p1:0, p2:0, p3:0}, insc:[], fiesta:[], caja:[], conv:[], equipo:[], cfg:{capacidad:0, precioEntrada:0, precioInsc:0}};
+const A = {prev:{p1:0, p2:0, p3:0, p4:0}, insc:[], fiesta:[], caja:[], conv:[], equipo:[], cfg:{capacidad:0, precioEntrada:0, precioInsc:0}};
 const COL = {insc:'adm/v1/insc', fiesta:'adm/v1/fiesta', caja:'adm/v1/caja', conv:'adm/v1/conv'};
 const CATS_OUT = ['Producción','Seguridad','Sonido y escenario','Premios','Arbitraje','Comida y bebida','Alojamiento','Comunicación','Otros egresos'];
 const CATS_IN = ['Sponsors','Buffet','Merchandising','Donaciones','Otros ingresos'];
 const MEDIOS = ['Transferencia','Efectivo','Mercado Pago'];
-const PREV = [{k:'p1', n:'Preventa 1', precio:15000}, {k:'p2', n:'Preventa 2', precio:20000}, {k:'p3', n:'Preventa 3', precio:25000}];
+const PREV = [{k:'p1', n:'Preventa 1', precio:15000}, {k:'p2', n:'Preventa 2', precio:20000}, {k:'p3', n:'Preventa 3', precio:25000}, {k:'p4', n:'Last Call', precio:35000}];
 function totals(){
   const ip = A.insc.reduce((s,x) => s + cobrado(x), 0);
   const ipend = A.insc.reduce((s,x) => s + (x.bonif ? 0 : Math.max(0, (+x.monto || 0) - cobrado(x))), 0);
@@ -1936,7 +1936,7 @@ async function loadAdmin(){
   const adm = ADM['adm'] || {};
   A.equipo = (adm.equipo && adm.equipo.areas) || [];
   A.cfg = Object.assign({capacidad:0, precioEntrada:0, precioInsc:0}, adm.config || {});
-  A.prev = Object.assign({p1:0, p2:0, p3:0}, adm.preventas || {});
+  A.prev = Object.assign({p1:0, p2:0, p3:0, p4:0}, adm.preventas || {});
   const r2 = await sb.from('admins').select('email').order('email'); admins = (r2.data || []).map(x => x.email);
   dbState = 'on'; render();
   if (A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
