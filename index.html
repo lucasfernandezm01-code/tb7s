@@ -355,6 +355,12 @@ form{display:grid;gap:12px}
 .sc-ctrl input{width:80px;text-align:center;font-family:var(--display);font-weight:800;font-size:26px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:4px}
 .sc-ctrl button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-width:46px;height:46px;font-weight:700;font-size:16px}
 .seg{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px}
+.regl{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.regl summary{cursor:pointer;padding:14px 16px;font-weight:800;color:var(--navy);list-style:none;display:flex;justify-content:space-between;align-items:center}
+.regl summary::-webkit-details-marker{display:none}
+.regl summary::after{content:'+';font-size:22px;line-height:1;color:var(--muted)}
+.regl[open] summary::after{content:'–'}
+.regl-b{padding:0 16px 16px;font-size:14px;line-height:1.55;color:var(--ink);white-space:normal}
 .grp-h{display:flex;align-items:center;gap:10px;margin:18px 2px 2px;font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
 .grp-h::after{content:'';flex:1;height:2px;background:var(--line);border-radius:2px}
 .grp-h:first-child{margin-top:4px}
@@ -383,7 +389,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261210103102';
+const APP_V = '20261210192726';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -501,7 +507,25 @@ function standings(c, g){
     else if (m.gl < m.gv) { b.g++; a.p++; b.pts += c.pts.g; a.pts += c.pts.p; }
     else { a.e++; b.e++; a.pts += c.pts.e; b.pts += c.pts.e; }
   });
-  return Object.values(rows).sort((x,y) => y.pts - x.pts || (y.pf-y.pc) - (x.pf-x.pc) || y.pf - x.pf || x.t.localeCompare(y.t));
+  const base = (x, y) => (y.pf - y.pc) - (x.pf - x.pc) || y.pf - x.pf || x.pc - y.pc || x.t.localeCompare(y.t);
+  const out = Object.values(rows).sort((x, y) => y.pts - x.pts || base(x, y));
+  if (c.desempate !== 'h2h') return out;
+  /* Reglamento rugby: ante igualdad de puntos, primero el partido entre sí; después diferencia, a favor y en contra. */
+  const res = [];
+  for (let i = 0; i < out.length;) {
+    let j = i; while (j < out.length && out[j].pts === out[i].pts) j++;
+    const tied = out.slice(i, j);
+    if (tied.length > 1) {
+      const names = new Set(tied.map(r => r.t)), mini = {};
+      tied.forEach(r => mini[r.t] = 0);
+      S.partidos.filter(m => m.c === c.id && m.g === g.id && m.e === 'final' && m.gl != null && m.gv != null && names.has(m.l) && names.has(m.v)).forEach(m => {
+        if (m.gl > m.gv) mini[m.l] += c.pts.g; else if (m.gl < m.gv) mini[m.v] += c.pts.g; else { mini[m.l] += c.pts.e; mini[m.v] += c.pts.e; }
+      });
+      tied.sort((x, y) => mini[y.t] - mini[x.t] || base(x, y));
+    }
+    res.push(...tied); i = j;
+  }
+  return res;
 }
 /* Mejor N° entre grupos (para 3 grupos: pasa el mejor 2°). Desempate: puntos por partido, diferencia, a favor. */
 function bestOf(c, pos){
@@ -513,7 +537,7 @@ function bestOf(c, pos){
 }
 /* Qué puestos pasan a playoffs según los cruces cargados ("1° A", "Mejor 2°"). Sin cruces: los dos primeros. */
 function qualifies(c, g, i, row){
-  const refs = S.partidos.filter(m => m.c === c.id && !m.g).flatMap(m => [m.l, m.v]);
+  const refs = S.partidos.filter(m => m.c === c.id && !m.g && !/plata|bronce|cuchara/i.test(m.f || '')).flatMap(m => [m.l, m.v]);
   if (!refs.length) return i < 2;
   if (refs.some(n => new RegExp('^' + (i + 1) + '° ?' + g.id + '$').test(n || ''))) return true;
   if (refs.some(n => new RegExp('^mejor\\s*' + (i + 1) + '°?$', 'i').test(n || ''))) { const b = bestOf(c, i + 1); return b ? b.t === row.t : true; }
@@ -595,7 +619,7 @@ function header(){
     <div class="meta-row"><div class="eyebrow"><span>${esc(ev.edicion)}</span><span class="dot"></span><span>${esc(fecha)}</span><span class="dot"></span><span>${esc(ev.sede)}</span></div>${isAdmin && tab !== 'admin' ? `<button class="edit-toggle" data-act="edit" aria-pressed="${editMode}">${editMode ? 'Editando' : 'Editar'}</button>` : `<span class="upd">${esc(upd)}</span>`}</div>
   </div></header><div class="hype" aria-hidden="true"><div class="wrap"><svg viewBox="0 0 600 64"><text x="300" y="54" text-anchor="middle" textLength="596" lengthAdjust="spacingAndGlyphs">TORCUATO BEACH SEVEN</text></svg></div></div><div class="stripe"></div>
   ${tab !== 'admin' ? avisosHtml() : ''}
-  ${S.ejemplo && tab === 'fixture' ? `<div class="notice"><div class="wrap">Fixture de ejemplo. ${isAdmin ? 'Tocá <b>Editar</b> para cargar los datos reales.' : 'Pronto vas a ver los datos oficiales.'}</div></div>` : ''}`;
+  ${S.ejemplo && tab === 'fixture' && !(compById(comp) || {}).oficial ? `<div class="notice"><div class="wrap">Fixture de ejemplo. ${isAdmin ? 'Tocá <b>Editar</b> para cargar los datos reales.' : 'Pronto vas a ver los datos oficiales.'}</div></div>` : ''}`;
 }
 function chips(withAll){
   const list = (withAll ? [{id:'all', nombre:'Todos'}] : []).concat(S.comps);
@@ -641,6 +665,7 @@ function miEquipo(cid){
 /* No se usa "En juego" en ningún deporte: solo próximos y finalizados. */
 const noLive = cid => true;
 /* Orden: por grupo (A, B, C…; los playoffs al final) y dentro de cada grupo por horario. */
+const reglamento = c => c && c.reglamento ? `<details class="regl"><summary>Reglamento y criterios de desempate</summary><div class="regl-b">${esc(c.reglamento).replace(/\n/g, '<br>')}</div></details>` : '';
 const grpKey = m => m.g ? 'Grupo ' + m.g : 'Playoffs';
 /* Lista con un título por grupo (Grupo A, Grupo B… y Playoffs). */
 const withHeads = (arr, fn) => { let last = null; return arr.map(m => { const k = grpKey(m), h = k !== last ? `<h3 class="grp-h">${esc(k)}</h3>` : ''; last = k; return h + fn(m); }).join(''); };
@@ -656,7 +681,8 @@ function viewFixture(){
   return `${editMode ? `<div class="toolbar"><button class="btn primary" data-act="newmatch">+ Agregar partido</button><span class="muted" style="align-self:center;font-size:13px">Tocá un partido para cargar el resultado</span></div>` : ''}
     <div class="seg subtabs" role="group" aria-label="Estado de los partidos">${opts.map(([k, l, a]) => `<button data-act="fixsel" data-id="${k}" aria-pressed="${sel === k}">${k === 'live' && a.length ? '<span class="dotlive"></span>' : ''}${l} <span class="cnt num">${a.length}</span></button>`).join('')}</div>
     ${miEquipo(comp)}
-    ${ms.length ? (arr.length ? `<section class="stack">${withHeads(arr, matchCard)}</section>` : `<div class="empty">${emptyMsg}</div>`) : '<div class="empty">Todavía no hay partidos cargados para esta competencia.</div>'}`;
+    ${ms.length ? (arr.length ? `<section class="stack">${withHeads(arr, matchCard)}</section>` : `<div class="empty">${emptyMsg}</div>`) : '<div class="empty">Todavía no hay partidos cargados para esta competencia.</div>'}
+    ${reglamento(compById(comp))}`;
 }
 function teamMatches(c, team){
   const ms = S.partidos.filter(m => m.c === c.id).map(m => ({m, L:rn(m, 'l').n, V:rn(m, 'v').n})).filter(x => x.L === team || x.V === team)
@@ -674,7 +700,8 @@ function teamMatches(c, team){
 function viewPlayoffs(c){
   const ms = S.partidos.filter(m => m.c === c.id && !m.g).map(m => ({m, f:parseFase(m.f)})).filter(x => x.f);
   if (!ms.length) return '<div class="empty">Todavía no hay partidos de playoffs cargados para este deporte. Cargalos en el Fixture con fase "Semifinal 1", "Final", etc.</div>';
-  const copas = [...new Set(ms.map(x => x.f.copa))];
+  const CO = ['oro', 'plata', 'bronce'], ci = k => { const i = CO.findIndex(x => norm(k).includes(x)); return i < 0 ? 9 : i; };
+  const copas = [...new Set(ms.map(x => x.f.copa))].sort((a, b) => ci(a) - ci(b));
   const cp = copas.includes(copaSel) ? copaSel : copas[0];
   const mine = myTeams[c.id];
   const rondas = RONDAS.filter(r => r[0] !== 'tercero' && ms.some(x => x.f.copa === cp && x.f.ronda === r[0]));
@@ -709,7 +736,8 @@ function viewTabla(){
         const mine = myTeams[c.id] && norm(myTeams[c.id]) === norm(r.t);
         return `<tr class="trow${qualifies(c, g, i, r) ? ' q' : ''}${open ? ' open' : ''}${mine ? ' mine' : ''}" data-act="team" data-id="${esc(key)}" tabindex="0" aria-expanded="${open}"><td class="pos">${i + 1}</td><td class="team">${crest(r.t, c.id)}${esc(r.t)}<span class="chev" aria-hidden="true">${open ? '▴' : '▾'}</span></td><td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td>${W ? `<td>${r.pf}</td><td>${r.pc}</td>` : ''}<td>${r.pf - r.pc > 0 ? '+' : ''}${r.pf - r.pc}</td><td class="pts">${r.pts}</td></tr>${open ? `<tr class="tm-row"><td colspan="${W ? 10 : 8}">${teamMatches(c, r.t)}</td></tr>` : ''}`; }).join('')}</tbody></table></div>`;
     }).join('') : '<div class="empty">Sin grupos cargados.</div>'}
-  </section>`).join('') + `<p class="legend">Tocá un equipo para ver sus partidos. Los marcados pasan a playoffs. Desempate: puntos, diferencia de ${'tantos/goles'}, a favor.</p>`;
+    ${reglamento(c)}
+  </section>`).join('') + `<p class="legend">Tocá un equipo para ver sus partidos. Los marcados pasan a la Copa de Oro.${cs.some(c => c.reglamento) ? '' : ' Desempate: puntos, diferencia, a favor.'}</p>`;
 }
 function viewAgenda(){
   /* Lo que es antes de las 6 de la mañana va al final (la fiesta sigue después de medianoche). */
@@ -1238,6 +1266,20 @@ async function itinV2(){
     if (!error) { lastUpd = now; setBase(st); if (draft.sec && draft.sec.itinerario) { delete draft.sec.itinerario; commit(); } toast('Itinerario actualizado'); }
   } catch (e) { console.warn(e); }
 }
+/* 10/12: fixture oficial de rugby (grupos, horarios, canchas, copas Oro/Plata/Bronce, puntos 4-2-0 y reglamento). */
+const RUGBY_OFICIAL = {"grupos": [{"id": "A", "equipos": ["Hindú", "Santa Fe RC", "Banco Mendoza", "Jockey (SJ)"]}, {"id": "B", "equipos": ["Estudiantes (P)", "Universitario de Tucumán", "Aranduroga", "Ceibos"]}, {"id": "C", "equipos": ["CRAI", "Moby Dick 7s", "Palermo Bajo", "Cardenales"]}, {"id": "D", "equipos": ["Jockey (Rosario)", "Biguá", "Tucumán Rugby", "Tilcara"]}], "partidos": [{"id": "ru1", "c": "rugby", "g": "A", "f": "Grupo A · Fecha 1", "h": "11:00", "k": "Cancha 1", "l": "Hindú", "v": "Jockey (SJ)", "gl": null, "gv": null, "e": "prog"}, {"id": "ru2", "c": "rugby", "g": "A", "f": "Grupo A · Fecha 1", "h": "11:00", "k": "Cancha 5", "l": "Santa Fe RC", "v": "Banco Mendoza", "gl": null, "gv": null, "e": "prog"}, {"id": "ru3", "c": "rugby", "g": "B", "f": "Grupo B · Fecha 1", "h": "11:20", "k": "Cancha 1", "l": "Estudiantes (P)", "v": "Ceibos", "gl": null, "gv": null, "e": "prog"}, {"id": "ru4", "c": "rugby", "g": "B", "f": "Grupo B · Fecha 1", "h": "11:20", "k": "Cancha 5", "l": "Universitario de Tucumán", "v": "Aranduroga", "gl": null, "gv": null, "e": "prog"}, {"id": "ru5", "c": "rugby", "g": "C", "f": "Grupo C · Fecha 1", "h": "11:40", "k": "Cancha 1", "l": "CRAI", "v": "Cardenales", "gl": null, "gv": null, "e": "prog"}, {"id": "ru6", "c": "rugby", "g": "C", "f": "Grupo C · Fecha 1", "h": "11:40", "k": "Cancha 5", "l": "Moby Dick 7s", "v": "Palermo Bajo", "gl": null, "gv": null, "e": "prog"}, {"id": "ru7", "c": "rugby", "g": "D", "f": "Grupo D · Fecha 1", "h": "12:00", "k": "Cancha 1", "l": "Jockey (Rosario)", "v": "Tilcara", "gl": null, "gv": null, "e": "prog"}, {"id": "ru8", "c": "rugby", "g": "D", "f": "Grupo D · Fecha 1", "h": "12:00", "k": "Cancha 5", "l": "Biguá", "v": "Tucumán Rugby", "gl": null, "gv": null, "e": "prog"}, {"id": "ru9", "c": "rugby", "g": "A", "f": "Grupo A · Fecha 2", "h": "12:20", "k": "Cancha 1", "l": "Hindú", "v": "Banco Mendoza", "gl": null, "gv": null, "e": "prog"}, {"id": "ru10", "c": "rugby", "g": "A", "f": "Grupo A · Fecha 2", "h": "12:20", "k": "Cancha 5", "l": "Santa Fe RC", "v": "Jockey (SJ)", "gl": null, "gv": null, "e": "prog"}, {"id": "ru11", "c": "rugby", "g": "B", "f": "Grupo B · Fecha 2", "h": "12:40", "k": "Cancha 1", "l": "Estudiantes (P)", "v": "Aranduroga", "gl": null, "gv": null, "e": "prog"}, {"id": "ru12", "c": "rugby", "g": "B", "f": "Grupo B · Fecha 2", "h": "12:40", "k": "Cancha 5", "l": "Universitario de Tucumán", "v": "Ceibos", "gl": null, "gv": null, "e": "prog"}, {"id": "ru13", "c": "rugby", "g": "C", "f": "Grupo C · Fecha 2", "h": "14:10", "k": "Cancha 1", "l": "CRAI", "v": "Palermo Bajo", "gl": null, "gv": null, "e": "prog"}, {"id": "ru14", "c": "rugby", "g": "C", "f": "Grupo C · Fecha 2", "h": "14:10", "k": "Cancha 5", "l": "Moby Dick 7s", "v": "Cardenales", "gl": null, "gv": null, "e": "prog"}, {"id": "ru15", "c": "rugby", "g": "D", "f": "Grupo D · Fecha 2", "h": "14:30", "k": "Cancha 1", "l": "Jockey (Rosario)", "v": "Tucumán Rugby", "gl": null, "gv": null, "e": "prog"}, {"id": "ru16", "c": "rugby", "g": "D", "f": "Grupo D · Fecha 2", "h": "14:30", "k": "Cancha 5", "l": "Biguá", "v": "Tilcara", "gl": null, "gv": null, "e": "prog"}, {"id": "ru17", "c": "rugby", "g": "A", "f": "Grupo A · Fecha 3", "h": "14:50", "k": "Cancha 1", "l": "Hindú", "v": "Santa Fe RC", "gl": null, "gv": null, "e": "prog"}, {"id": "ru18", "c": "rugby", "g": "A", "f": "Grupo A · Fecha 3", "h": "14:50", "k": "Cancha 5", "l": "Banco Mendoza", "v": "Jockey (SJ)", "gl": null, "gv": null, "e": "prog"}, {"id": "ru19", "c": "rugby", "g": "B", "f": "Grupo B · Fecha 3", "h": "15:10", "k": "Cancha 1", "l": "Estudiantes (P)", "v": "Universitario de Tucumán", "gl": null, "gv": null, "e": "prog"}, {"id": "ru20", "c": "rugby", "g": "B", "f": "Grupo B · Fecha 3", "h": "15:10", "k": "Cancha 5", "l": "Aranduroga", "v": "Ceibos", "gl": null, "gv": null, "e": "prog"}, {"id": "ru21", "c": "rugby", "g": "C", "f": "Grupo C · Fecha 3", "h": "15:30", "k": "Cancha 1", "l": "CRAI", "v": "Moby Dick 7s", "gl": null, "gv": null, "e": "prog"}, {"id": "ru22", "c": "rugby", "g": "C", "f": "Grupo C · Fecha 3", "h": "15:30", "k": "Cancha 5", "l": "Palermo Bajo", "v": "Cardenales", "gl": null, "gv": null, "e": "prog"}, {"id": "ru23", "c": "rugby", "g": "D", "f": "Grupo D · Fecha 3", "h": "15:50", "k": "Cancha 1", "l": "Jockey (Rosario)", "v": "Biguá", "gl": null, "gv": null, "e": "prog"}, {"id": "ru24", "c": "rugby", "g": "D", "f": "Grupo D · Fecha 3", "h": "15:50", "k": "Cancha 5", "l": "Tucumán Rugby", "v": "Tilcara", "gl": null, "gv": null, "e": "prog"}, {"id": "ru25", "c": "rugby", "g": null, "f": "Oro · Cuartos 1", "h": "17:10", "k": "Cancha 1", "l": "1° A", "v": "2° B", "gl": null, "gv": null, "e": "prog"}, {"id": "ru26", "c": "rugby", "g": null, "f": "Oro · Cuartos 2", "h": "17:10", "k": "Cancha 5", "l": "1° C", "v": "2° D", "gl": null, "gv": null, "e": "prog"}, {"id": "ru27", "c": "rugby", "g": null, "f": "Oro · Cuartos 3", "h": "17:30", "k": "Cancha 1", "l": "1° B", "v": "2° A", "gl": null, "gv": null, "e": "prog"}, {"id": "ru28", "c": "rugby", "g": null, "f": "Oro · Cuartos 4", "h": "17:30", "k": "Cancha 5", "l": "1° D", "v": "2° C", "gl": null, "gv": null, "e": "prog"}, {"id": "ru29", "c": "rugby", "g": null, "f": "Bronce · Semifinal 1", "h": "17:50", "k": "Cancha 1", "l": "4° A", "v": "4° C", "gl": null, "gv": null, "e": "prog"}, {"id": "ru30", "c": "rugby", "g": null, "f": "Bronce · Semifinal 2", "h": "17:50", "k": "Cancha 5", "l": "4° B", "v": "4° D", "gl": null, "gv": null, "e": "prog"}, {"id": "ru31", "c": "rugby", "g": null, "f": "Plata · Semifinal 1", "h": "18:10", "k": "Cancha 1", "l": "3° A", "v": "3° C", "gl": null, "gv": null, "e": "prog"}, {"id": "ru32", "c": "rugby", "g": null, "f": "Plata · Semifinal 2", "h": "18:10", "k": "Cancha 5", "l": "3° B", "v": "3° D", "gl": null, "gv": null, "e": "prog"}, {"id": "ru33", "c": "rugby", "g": null, "f": "Oro · Semifinal 1", "h": "18:30", "k": "Cancha 1", "l": "Ganador Cuartos 1", "v": "Ganador Cuartos 2", "gl": null, "gv": null, "e": "prog"}, {"id": "ru34", "c": "rugby", "g": null, "f": "Oro · Semifinal 2", "h": "18:50", "k": "Cancha 1", "l": "Ganador Cuartos 3", "v": "Ganador Cuartos 4", "gl": null, "gv": null, "e": "prog"}, {"id": "ru35", "c": "rugby", "g": null, "f": "Bronce · Final", "h": "19:30", "k": "Cancha 1", "l": "Ganador Semifinal 1", "v": "Ganador Semifinal 2", "gl": null, "gv": null, "e": "prog"}, {"id": "ru36", "c": "rugby", "g": null, "f": "Plata · Final", "h": "19:50", "k": "Cancha 1", "l": "Ganador Semifinal 1", "v": "Ganador Semifinal 2", "gl": null, "gv": null, "e": "prog"}, {"id": "ru37", "c": "rugby", "g": null, "f": "Oro · Final", "h": "20:10", "k": "Cancha 1", "l": "Ganador Semifinal 1", "v": "Ganador Semifinal 2", "gl": null, "gv": null, "e": "prog"}], "pts": {"g": 4, "e": 2, "p": 0}, "reglamento": "1. Disfrutá.\n2. Reglas de Rugby Seven tradicional.\n3. Puntos: 4 por triunfo, 2 por empate y 0 por derrota.\n4. 7 cambios por equipo por partido.\n5. Criterios de desempate ante igualdad de puntos:\n   i) Partido jugado entre sí.\n   ii) Diferencia de puntos.\n   iii) Más puntos a favor.\n   iv) Menos puntos en contra.\n   v) Tanda de drops (3 por equipo, desde 22 yardas).\n6. Ante empate en playoffs se juega punto de oro en dos tiempos de 5 minutos. Si sigue el empate, tanda de drops."};
+async function rugbyOficial(){
+  try {
+    const {error:e0} = await sb.from('adm_docs').insert({col:'adm', id:'rugby_oficial1', data:{at:new Date().toISOString()}}); if (e0) return;
+    const {data:row} = await sb.from('tb_state').select('data').eq('id', 1).maybeSingle();
+    const st = clone(mustRow(row)), c = st.comps.find(c => c.id === 'rugby'); if (!c) return;
+    Object.assign(c, {grupos:clone(RUGBY_OFICIAL.grupos), pts:clone(RUGBY_OFICIAL.pts), reglamento:RUGBY_OFICIAL.reglamento, desempate:'h2h', oficial:true});
+    st.partidos = st.partidos.filter(m => m.c !== 'rugby').concat(clone(RUGBY_OFICIAL.partidos));
+    const now = new Date().toISOString();
+    const {error} = await sb.from('tb_state').upsert({id:1, data:st, updated_at:now});
+    if (!error) { lastUpd = now; setBase(st); Object.keys(draft.m).forEach(k => { if (!st.partidos.some(m => m.id === k)) delete draft.m[k]; }); if (draft.grp) delete draft.grp.rugby; commit(); toast('Fixture oficial de rugby cargado'); }
+  } catch (e) { console.warn(e); }
+}
 async function swapExample(key, oldName, match, fallback){
   try {
     const {error:e0} = await sb.from('adm_docs').upsert({col:'adm', id:key, data:{at:new Date().toISOString()}}); if (e0) return;
@@ -1300,7 +1342,7 @@ async function syncExample(){
     const st = clone(mustRow(row)); if (!st.ejemplo) return;
     let changed = false;
     for (const [cid, slots] of Object.entries(EX_SLOTS)) {
-      const c = st.comps.find(x => x.id === cid); if (!c || !c.grupos.length) continue;
+      const c = st.comps.find(x => x.id === cid); if (!c || !c.grupos.length || c.oficial) continue;
       const inGroups = () => c.grupos.flatMap(g => g.equipos);
       const regs = A.insc.filter(i => i.comp === cid && i.club).map(i => i.club);
       /* sacar equipos que no están inscriptos en este deporte (quedaron de un cambio de nombre o de deporte) */
@@ -1940,7 +1982,7 @@ async function loadAdmin(){
   const r2 = await sb.from('admins').select('email').order('email'); admins = (r2.data || []).map(x => x.email);
   dbState = 'on'; render();
   if (A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
-  installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); });
+  installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.rugby_oficial1) await rugbyOficial(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); });
   if (!adm.fix_arand) fixArand();
   else if (!adm.fix_avclean) sb.from('adm_docs').upsert({col:'adm', id:'fix_avclean', data:{at:new Date().toISOString()}}).then(r => { if (!r.error && (S.avisos || []).some(x => x.at < '2026-10-27T02:30:00Z')) avSave(list => list.filter(x => x.at >= '2026-10-27T02:30:00Z'), 'Avisos de prueba borrados'); });
   if (A.conv.length && !adm.convfix_urba2026) fixUrba2026();
