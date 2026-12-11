@@ -14,5 +14,6 @@ jobs:
           t=[e for g in c['grupos'] for e in g['equipos']]
           print('grupos',len(c['grupos']),'equipos',len(t),'MuniC','Muni C' in t,'tropa','La tropa' in t)
           print('grupo',len([m for m in F if m['g']]),'playoffs',len([m for m in F if not m['g']]))
+          print('DUMP'+json.dumps([[m['id'],m['h'],m['k'],m['g'],m['l'],m['v']] for m in F],ensure_ascii=False))
           print('choques',[k for k,v in collections.Counter((m['h'],m['k']) for m in F).items() if v>1])
           "
