@@ -182,17 +182,20 @@ tr.trow.mine td.team{font-weight:800}
 .bk-m{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:visible}
 .bk-m.live{border-color:var(--live);box-shadow:inset 3px 0 0 var(--live)}
 .bk-col.has-next .bk-m::after{content:"";position:absolute;right:-23px;top:50%;width:22px;border-top:2px solid var(--line)}
-.bk-h{display:flex;justify-content:space-between;gap:6px;font-size:11px;font-weight:600;color:var(--muted);padding:6px 10px 2px}
+.bk-h{display:flex;justify-content:space-between;gap:6px;font-size:11px;font-weight:600;line-height:1.35;color:var(--muted);padding:6px 10px 3px;white-space:nowrap}
 .bk-h .tag{font-size:10px;padding:1px 5px}
 .bk-t{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line)}
 .bk-t:first-of-type{border-top:0}
-.bk-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14px}
-.bk-n .ph{color:var(--muted);font-style:italic;font-weight:500}
+.bk-n{min-width:0;display:flex;align-items:center;gap:6px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;padding:1px 2px 1px 0;font-weight:600;font-size:14px}
+.bk-n .crest{flex:none}
+.bk-n .ph{color:var(--muted);font-style:italic;font-weight:500;padding-right:2px}
 .bk-t b{font-family:var(--display);font-weight:800;font-size:16px}
 .bk-t.win{background:var(--gold-soft)} .bk-t.win .bk-n{font-weight:800}
 .bk-t.lose{opacity:.55}
 .bk-t.mine{box-shadow:inset 3px 0 0 var(--gold)}
 .bk-m .bk-t:last-child{border-radius:0 0 10px 10px}
+.bk-r.st{display:none}
+@media (max-width:640px){.bk{grid-template-columns:1fr !important;gap:14px}.bk-wrap{overflow:visible}.bk-col.has-next .bk-m::after{display:none}.bk-list{gap:10px}.bk-r{text-align:left;margin:4px 2px 6px;font-size:13px;color:var(--navy)}.bk-swipe{display:none}}
 .bk-champ{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--navy);color:#fff;border-radius:12px;padding:10px 14px;font-size:20px;box-shadow:inset 0 -4px 0 var(--gold)}
 .bk-champ span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:700}
 .bk-champ b{font-family:var(--display);font-size:17px;font-weight:800;margin-left:auto}
@@ -402,7 +405,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261211010806';
+const APP_V = '20261211011448';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -733,11 +736,11 @@ function viewPlayoffs(c){
   const third = ms.filter(x => x.f.copa === cp && x.f.ronda === 'tercero');
   return `${copas.length > 1 ? `<div class="toolbar" style="flex-wrap:nowrap;overflow-x:auto">${copas.map(k => `<button class="chip" data-act="copasel" data-id="${esc(k)}" aria-pressed="${k === cp}">${esc(k || 'Principal')}</button>`).join('')}</div>` : ''}
     ${champ ? `<div class="bk-champ">🏆 <span>Campeón${cp ? ' ' + esc(cp) : ''}</span><b>${crest(champ, c.id)}${esc(champ)}</b></div>` : ''}
-    <div class="bk-wrap"><div class="bk" style="grid-template-columns:repeat(${rondas.length}, minmax(190px, 1fr))">${rondas.map((r, i) => {
+    <div class="bk-wrap"><div class="bk" style="grid-template-columns:repeat(${rondas.length}, minmax(214px, 1fr))">${rondas.map((r, i) => {
       const col = ms.filter(x => x.f.copa === cp && x.f.ronda === r[0]).sort((a, b) => a.f.num - b.f.num || a.m.h.localeCompare(b.m.h));
       return `<div class="bk-col${i < rondas.length - 1 ? ' has-next' : ''}"><div class="bk-r">${esc(r[1] === 'Semifinal' ? 'Semis' : r[1])}</div><div class="bk-list">${col.map(box).join('')}</div></div>`; }).join('')}</div></div>
     ${third.length ? `<div class="stack"><div class="bk-r" style="text-align:left">3er puesto</div>${third.map(box).join('')}</div>` : ''}
-    ${rondas.length > 1 ? '<p class="legend" style="margin:0">Deslizá para ver la llave completa.</p>' : ''}`;
+    ${rondas.length > 1 ? '<p class="legend bk-swipe" style="margin:0">Deslizá para ver la llave completa.</p>' : ''}`;
 }
 function viewTabla(){
   const W = window.matchMedia('(min-width:521px)').matches;
