@@ -418,7 +418,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261211104538';
+const APP_V = '20261211105743';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -867,7 +867,7 @@ function admRes(){
     return `<div class="rs-card${e === 'jugando' ? ' live' : ''}${pend ? ' rs-pend' : ''}" id="rs_${m.id}">
       <div class="rs-h"><span class="num">${esc(m.h || '')} · ${esc(m.k || '')} · ${esc(m.f || '')}</span>${pend ? '<span style="color:var(--gold-d,#b8860b);font-weight:800">Sin guardar</span>' : e === 'final' ? '<span class="tag fin">Final</span>' : e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : ''}</div>
       ${row('l', rn(m, 'l').n, gl)}${row('v', rn(m, 'v').n, gv)}
-      ${!m.g && gl != null && gv != null && gl !== '' && gv !== '' && +gl === +gv ? (() => { const pw = 'pw' in p ? p.pw : m.pw; return `<div class="rs-pw"><span>Empate: ¿quién ganó por ${m.c === 'rugby' ? 'drops' : 'penales'}?</span><div class="seg" role="group">${['l', 'v'].map(s => `<button data-act="rpw" data-id="${m.id}" data-e="${s}" aria-pressed="${pw === s}">${esc(rn(m, s).n)}</button>`).join('')}</div></div>`; })() : ''}
+      ${!m.g && gl != null && gv != null && gl !== '' && gv !== '' && +gl === +gv ? (() => { const pw = 'pw' in p ? p.pw : m.pw; return `<div class="rs-pw"><span>Empate: ¿quién ganó por ${m.c === 'rugby' ? 'drops' : m.c === 'hockey' ? 'shoot-outs' : 'penales'}?</span><div class="seg" role="group">${['l', 'v'].map(s => `<button data-act="rpw" data-id="${m.id}" data-e="${s}" aria-pressed="${pw === s}">${esc(rn(m, s).n)}</button>`).join('')}</div></div>`; })() : ''}
       <div class="rs-f"><div class="seg" role="group" aria-label="Estado">${(noLive(m.c) ? [['prog','Próximo'],['final','Final']] : [['prog','Prog.'],['jugando','En juego'],['final','Final']]).map(([k, l]) => `<button data-act="rst" data-id="${m.id}" data-e="${k}" aria-pressed="${e === k}">${l}</button>`).join('')}</div><button class="btn primary" data-act="rsave" data-id="${m.id}"${pend ? '' : ' disabled'}>Guardar</button></div>
     </div>`;
   };
@@ -1427,6 +1427,20 @@ async function hockeyOficial(){
       const now = new Date().toISOString();
       ({error} = await writeState(st, row.updated_at, now));
       if (!error) { lastUpd = now; setBase(st); Object.keys(draft.m).forEach(k => { if (!st.partidos.some(m => m.id === k)) delete draft.m[k]; }); if (draft.grp) delete draft.grp.hockey; commit(); toast('Fixture oficial de hockey cargado'); }
+    }
+  } catch (e) { console.warn(e); }
+}
+const HOCKEY_REGL = "REGLAS HOCKEY MIXTO TB7s\n- Dos tiempos de 7 minutos con cambio de lado.\n- Máximo 3 hombres en cancha.\n- No vale flick ni pegada.\n- Es sin arquero.\n- No es obligación, pero recomendamos usar protector bucal y canilleras.\n- En caso de empate en semis se juegan 3 shoot-outs 1 vs 1.\n\nPuntos: 3 por triunfo, 1 por empate y 0 por derrota.\n\nCriterios de desempate en fase de grupos, ante igualdad de puntos:\n   i) Partido jugado entre sí.\n   ii) Diferencia de goles.\n   iii) Más goles a favor.\n   iv) Menos goles en contra.\n   v) Tanda de 3 shoot-outs 1 vs 1.\n\nPlayoffs: ante empate, 3 shoot-outs 1 vs 1. Si sigue la igualdad, muerte súbita.";
+async function hockeyRegl(){
+  try {
+    const {error:e0} = await sb.from('adm_docs').insert({col:'adm', id:'hockey_regl1', data:{at:new Date().toISOString()}}); if (e0) return;
+    for (let k = 0, error = {}; k < 5 && error; k++) {
+      const {data:row} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle();
+      const st = clone(mustRow(row)), c = st.comps.find(c => c.id === 'hockey'); if (!c) return;
+      Object.assign(c, {desempate:'h2h', reglamento:HOCKEY_REGL});
+      const now = new Date().toISOString();
+      ({error} = await writeState(st, row.updated_at, now));
+      if (!error) { lastUpd = now; setBase(st); }
     }
   } catch (e) { console.warn(e); }
 }
@@ -2140,7 +2154,7 @@ async function loadAdmin(){
   const r2 = await sb.from('admins').select('email').order('email'); admins = (r2.data || []).map(x => x.email);
   dbState = 'on'; render();
   if (A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
-  if (!window.__fixBusy) { window.__fixBusy = true; installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.itin_v3) await itinV3(); if (!adm.rugby_oficial1) await rugbyOficial(); if (!adm.futbol_oficial2) await futbolOficial(); if (!adm.futbol_conf1) await futbolConf(); if (!adm.futbol_swap1) await futbolSwap(); if (!adm.futbol_regl1) await futbolRegl(); if (!adm.hockey_oficial1) await hockeyOficial(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); }).finally(() => { window.__fixBusy = false; }); }
+  if (!window.__fixBusy) { window.__fixBusy = true; installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.itin_v3) await itinV3(); if (!adm.rugby_oficial1) await rugbyOficial(); if (!adm.futbol_oficial2) await futbolOficial(); if (!adm.futbol_conf1) await futbolConf(); if (!adm.futbol_swap1) await futbolSwap(); if (!adm.futbol_regl1) await futbolRegl(); if (!adm.hockey_oficial1) await hockeyOficial(); if (!adm.hockey_regl1) await hockeyRegl(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); }).finally(() => { window.__fixBusy = false; }); }
   if (!adm.fix_arand) fixArand();
   else if (!adm.fix_avclean) sb.from('adm_docs').upsert({col:'adm', id:'fix_avclean', data:{at:new Date().toISOString()}}).then(r => { if (!r.error && (S.avisos || []).some(x => x.at < '2026-10-27T02:30:00Z')) avSave(list => list.filter(x => x.at >= '2026-10-27T02:30:00Z'), 'Avisos de prueba borrados'); });
   if (A.conv.length && !adm.convfix_urba2026) fixUrba2026();
