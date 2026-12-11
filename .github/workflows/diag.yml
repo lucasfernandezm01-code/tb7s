@@ -1,0 +1,20 @@
+name: diag
+on:
+  push:
+    paths: ['.github/workflows/diag.yml']
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          K=$(curl -s https://raw.githubusercontent.com/${{ github.repository }}/main/index.html | grep -o "sb_publishable_[A-Za-z0-9_-]*" | head -1)
+          curl -s "https://vemvjxozfchaitlmlypb.supabase.co/rest/v1/tb_state?id=eq.1&select=updated_at,data" -H "apikey: $K" -H "Authorization: Bearer $K" > s.json
+          python3 -c "
+          import json;d=json.load(open('s.json'))[0];s=d['data'];print('upd',d['updated_at'],'ejemplo',s.get('ejemplo'))
+          for c in s['comps']:
+            ms=[m for m in s['partidos'] if m['c']==c['id']]
+            print(c['id'],'oficial',c.get('oficial'),'partidos',len(ms),'final',sum(m['e']=='final' for m in ms))
+            if c['id']=='hockey':
+              for g in c['grupos']: print('  ',g['id'],g['equipos'])
+              for m in ms: print('   ',m['h'],m['k'],m['f'],m['l'],'vs',m['v'])
+          "
