@@ -358,6 +358,11 @@ form{display:grid;gap:12px}
 .sc-ctrl input{width:80px;text-align:center;font-family:var(--display);font-weight:800;font-size:26px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:4px}
 .sc-ctrl button{border:1px solid var(--line);background:var(--bg);border-radius:10px;min-width:46px;height:46px;font-weight:700;font-size:16px}
 .seg{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:4px}
+.tfind{display:flex;gap:8px;margin:10px 0 2px}
+.tfind select{flex:1;min-width:0;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 12px;font:inherit;font-weight:600;color:var(--ink)}
+.tfind .btn{flex:none;height:44px}
+tr.trow.flash td{animation:tflash 1.6s ease-out}
+@keyframes tflash{0%{background:var(--gold-soft)}100%{background:transparent}}
 .itin-img{display:block;width:100%;height:auto;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
 .regl{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .regl summary{cursor:pointer;padding:14px 16px;font-weight:800;color:var(--navy);list-style:none;display:flex;justify-content:space-between;align-items:center}
@@ -406,7 +411,7 @@ form{display:grid;gap:12px}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261211012023';
+const APP_V = '20261211012752';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -658,6 +663,8 @@ function matchCard(m){
     <div class="m-row"><span class="m-team${V.ph ? ' ph' : ''}${wv ? ' win' : ''}">${V.ph ? '' : crest(V.n, m.c)}${esc(V.n)}</span><span class="m-score num${has && wl ? ' lose' : ''}">${has ? m.gv : ''}${pen && wv ? '<small class="pen"> (pen.)</small>' : ''}</span></div>
   </${el}>`;
 }
+/* Tabla: ir directo a un equipo (abre sus partidos y lo centra en pantalla). */
+function goTeam(team){ if (!team) return; tablaSel = 'grupos'; teamSel = comp + '|' + team; render(); setTimeout(() => { const r = document.querySelector('tr.trow.open'); if (r) { r.scrollIntoView({block:'center', behavior:'smooth'}); r.classList.add('flash'); } }, 50); }
 function compTeams(cid){ const c = compById(cid); return c ? [...new Set(c.grupos.flatMap(g => g.equipos))].sort((a, b) => a.localeCompare(b)) : []; }
 function setMine(cid, team){ if (team) myTeams[cid] = team; else delete myTeams[cid]; store.set('tb7s-mine', myTeams); mineEdit = false; render(); }
 function miEquipo(cid){
@@ -750,7 +757,8 @@ function viewTabla(){
   const tsel = tablaSel === 'po' ? 'po' : 'grupos';
   const sub = `<div class="seg subtabs" role="group" aria-label="Vista de la tabla"><button data-act="tablasel" data-id="grupos" aria-pressed="${tsel === 'grupos'}">Grupos</button><button data-act="tablasel" data-id="po" aria-pressed="${tsel === 'po'}">Playoffs${hasPO ? '' : ' <span class="cnt">0</span>'}</button></div>`;
   if (tsel === 'po' && cc) return sub + `<section class="stack"><h2 class="sec-title">${esc(cc.nombre)}<small>Playoffs</small></h2>${viewPlayoffs(cc)}</section>`;
-  return sub + cs.map(c => `<section class="stack">
+  const findSel = cc ? (() => { const ts = compTeams(cc.id), mt = myTeams[cc.id] && ts.find(x => norm(x) === norm(myTeams[cc.id])); return ts.length ? `<div class="tfind"><select id="tfind_sel" aria-label="Buscar equipo"><option value="">🔎 Buscá un equipo…</option>${ts.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>${mt ? `<button class="btn" data-act="tfind" data-id="${esc(mt)}">★ Mi equipo</button>` : ''}</div>` : ''; })() : '';
+  return sub + findSel + cs.map(c => `<section class="stack">
     <h2 class="sec-title">${esc(c.nombre)}<small>G ${c.pts.g} · E ${c.pts.e} · P ${c.pts.p} pts</small></h2>
     ${editMode ? `<div class="toolbar"><button class="btn" data-act="groups" data-id="${c.id}">Editar grupos y equipos</button></div>` : ''}
     ${c.grupos.length ? c.grupos.map(g => {
@@ -1376,6 +1384,20 @@ async function itinV3(){
     }
   } catch (e) { console.warn(e); }
 }
+const FUTBOL_REGL = "Puntos: 3 por triunfo, 1 por empate y 0 por derrota.\n\nCriterios de desempate en fase de grupos, ante igualdad de puntos:\n   i) Partido jugado entre sí.\n   ii) Diferencia de goles.\n   iii) Más goles a favor.\n   iv) Menos goles en contra.\n   v) Tanda de 3 penales.\n\nPlayoffs: ante empate, tanda de 3 penales. Si sigue la igualdad, muerte súbita.";
+async function futbolRegl(){
+  try {
+    const {error:e0} = await sb.from('adm_docs').insert({col:'adm', id:'futbol_regl1', data:{at:new Date().toISOString()}}); if (e0) return;
+    for (let k = 0, error = {}; k < 5 && error; k++) {
+      const {data:row} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle();
+      const st = clone(mustRow(row)), c = st.comps.find(c => c.id === 'futbol'); if (!c) return;
+      Object.assign(c, {desempate:'h2h', reglamento:FUTBOL_REGL});
+      const now = new Date().toISOString();
+      ({error} = await writeState(st, row.updated_at, now));
+      if (!error) { lastUpd = now; setBase(st); }
+    }
+  } catch (e) { console.warn(e); }
+}
 async function swapExample(key, oldName, match, fallback){
   try {
     const {error:e0} = await sb.from('adm_docs').upsert({col:'adm', id:key, data:{at:new Date().toISOString()}}); if (e0) return;
@@ -1964,6 +1986,7 @@ document.addEventListener('click', e => {
   else if (a === 'mineoff') setMine(comp, null);
   else if (a === 'minetabla') { const mt = myTeams[comp]; tab = 'tabla'; teamSel = mt ? comp + '|' + (compTeams(comp).find(x => norm(x) === norm(mt)) || mt) : null; saveUI(); render(); setTimeout(() => { const r = document.querySelector('tr.trow.open'); if (r) r.scrollIntoView({block:'center', behavior:'smooth'}); }, 50); }
   else if (a === 'team') { teamSel = teamSel === id ? null : id; render(); }
+  else if (a === 'tfind') goTeam(id);
   else if (a === 'edit') { editMode = !editMode; placing = false; render(); }
   else if (a === 'close') closeSheet();
   else if (a === 'score') openScore(id);
@@ -2051,7 +2074,7 @@ document.addEventListener('input', e => {
     if (pv && html) pv.innerHTML = html; else if (!!pv !== !!html) { const pos = e.target.selectionStart; render(); const ta = document.getElementById('av_txt'); if (ta) { ta.focus(); try { ta.setSelectionRange(pos, pos); } catch (er) {} } } }
 });
 document.addEventListener('change', e => {
-  if (e.target.id && e.target.id.startsWith('prev_')) savePrev(e.target.id.slice(5), e.target.value); if (e.target.id === 'av_dura') avDraft.dura = e.target.value; if (e.target.id === 'mine_sel' && e.target.value) setMine(comp, e.target.value); });
+  if (e.target.id && e.target.id.startsWith('prev_')) savePrev(e.target.id.slice(5), e.target.value); if (e.target.id === 'av_dura') avDraft.dura = e.target.value; if (e.target.id === 'mine_sel' && e.target.value) setMine(comp, e.target.value); if (e.target.id === 'tfind_sel' && e.target.value) goTeam(e.target.value); });
 document.addEventListener('submit', e => { if (e.target.id === 'frm' && formCtx) { e.preventDefault(); formCtx.onSave(readForm()); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr.trow')) { e.preventDefault(); e.target.click(); } });
 
@@ -2085,7 +2108,7 @@ async function loadAdmin(){
   const r2 = await sb.from('admins').select('email').order('email'); admins = (r2.data || []).map(x => x.email);
   dbState = 'on'; render();
   if (A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
-  if (!window.__fixBusy) { window.__fixBusy = true; installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.itin_v3) await itinV3(); if (!adm.rugby_oficial1) await rugbyOficial(); if (!adm.futbol_oficial2) await futbolOficial(); if (!adm.futbol_conf1) await futbolConf(); if (!adm.futbol_swap1) await futbolSwap(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); }).finally(() => { window.__fixBusy = false; }); }
+  if (!window.__fixBusy) { window.__fixBusy = true; installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.itin_v3) await itinV3(); if (!adm.rugby_oficial1) await rugbyOficial(); if (!adm.futbol_oficial2) await futbolOficial(); if (!adm.futbol_conf1) await futbolConf(); if (!adm.futbol_swap1) await futbolSwap(); if (!adm.futbol_regl1) await futbolRegl(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); }).finally(() => { window.__fixBusy = false; }); }
   if (!adm.fix_arand) fixArand();
   else if (!adm.fix_avclean) sb.from('adm_docs').upsert({col:'adm', id:'fix_avclean', data:{at:new Date().toISOString()}}).then(r => { if (!r.error && (S.avisos || []).some(x => x.at < '2026-10-27T02:30:00Z')) avSave(list => list.filter(x => x.at >= '2026-10-27T02:30:00Z'), 'Avisos de prueba borrados'); });
   if (A.conv.length && !adm.convfix_urba2026) fixUrba2026();
