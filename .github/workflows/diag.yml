@@ -1,0 +1,18 @@
+name: diag
+on: push
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s "https://vemvjxozfchaitlmlypb.supabase.co/rest/v1/tb_state?id=eq.1&select=data" -H "apikey: sb_publishable_TE4CBeTK9CrrdJTp1Loxvw_uCm5Sc5o" > s.json
+          python3 -c "
+          import json,collections
+          d=json.load(open('s.json'))[0]['data']
+          c=[c for c in d['comps'] if c['id']=='futbol'][0]
+          F=[m for m in d['partidos'] if m['c']=='futbol']
+          t=[e for g in c['grupos'] for e in g['equipos']]
+          print('grupos',len(c['grupos']),'equipos',len(t),'MuniC','Muni C' in t,'tropa','La tropa' in t)
+          print('grupo',len([m for m in F if m['g']]),'playoffs',len([m for m in F if not m['g']]))
+          print('choques',[k for k,v in collections.Counter((m['h'],m['k']) for m in F).items() if v>1])
+          "
