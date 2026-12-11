@@ -418,7 +418,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261211110827';
+const APP_V = '20261211110952';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -1538,11 +1538,12 @@ async function syncExample(){
   } catch (e) {}
 }
 /* Renombrar un equipo: mueve su escudo y su nombre en grupos y partidos, así no se pierde nada. */
-function renameInState(st, oldN, newN){
+function renameInState(st, oldN, newN, cid){
   let ch = false; const same = s => norm(s) === norm(oldN);
   st.escudos = st.escudos || {};
-  Object.keys(st.escudos).forEach(k => { if (same(k)) { if (!st.escudos[newN]) st.escudos[newN] = st.escudos[k]; if (k !== newN) delete st.escudos[k]; ch = true; } });
+  if (!cid || cid === 'rugby') Object.keys(st.escudos).forEach(k => { if (same(k)) { if (!st.escudos[newN]) st.escudos[newN] = st.escudos[k]; if (k !== newN) delete st.escudos[k]; ch = true; } });
   st.comps.forEach(c => {
+    if (cid && c.id !== cid) return; /* solo el deporte de esa inscripción */
     const had = c.grupos.some(g => g.equipos.some(same)); if (!had) return;
     const dupe = c.grupos.some(g => g.equipos.some(e => norm(e) === norm(newN) && !same(e)));
     if (dupe) {
@@ -1557,14 +1558,16 @@ function renameInState(st, oldN, newN){
   });
   return ch;
 }
-async function renameTeam(oldN, newN){
+async function renameTeam(oldN, newN, cid){
   try {
-    const {data:row} = await sb.from('tb_state').select('data').eq('id', 1).maybeSingle();
-    const st = clone(mustRow(row));
-    if (!renameInState(st, oldN, newN)) return;
-    const now = new Date().toISOString();
-    const {error} = await sb.from('tb_state').upsert({id:1, data:st, updated_at:now});
-    if (!error) { lastUpd = now; setBase(st); toast('Escudo y fixture actualizados con el nombre nuevo'); }
+    for (let k = 0, error = {}; k < 5 && error; k++) {
+      const {data:row} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle();
+      const st = clone(mustRow(row));
+      if (!renameInState(st, oldN, newN, cid)) { toast('Ojo: "' + oldN + '" no figura en el fixture, así que ahí no cambió. Avisá para corregirlo.'); return; }
+      const now = new Date().toISOString();
+      ({error} = await writeState(st, row.updated_at, now));
+      if (!error) { lastUpd = now; setBase(st); toast('Fixture y tabla actualizados con el nombre nuevo'); }
+    }
   } catch (e) {}
 }
 async function fixJockeySJ(){
@@ -1601,7 +1604,7 @@ async function syncConv(c){
     if (c.estado === 'Confirmado') {
       if (!i) { await db.collection(COL.insc).doc(newId('i')).set({club:c.club, comp:'rugby', provincia:c.prov || '', contacto:c.tel || '', tel:'', jugadores:c.integ || null, monto:A.cfg.precioInsc || 0, sena:null, aloj:c.aloj || 'No', pagado:false, bonif:false, notas:c.com || '', ejemplo:false, convId:c.id}); toast(c.club + ' agregado a Equipos'); return; }
       const d = strip(i); let ch = d.convId !== c.id; d.convId = c.id;
-      if (c.club && c.club.trim() !== i.club.trim()) { d.club = c.club.trim(); ch = true; renameTeam(i.club, d.club); }
+      if (c.club && c.club.trim() !== i.club.trim()) { d.club = c.club.trim(); ch = true; renameTeam(i.club, d.club, 'rugby'); }
       if (c.integ != null && c.integ !== '' && +c.integ !== +i.jugadores) { d.jugadores = +c.integ; ch = true; }
       if (c.aloj && c.aloj !== (i.aloj || 'No')) { d.aloj = c.aloj; ch = true; }
       if (ch) await db.collection(COL.insc).doc(i.id).set(d);
@@ -1864,7 +1867,7 @@ function inscForm(x){
     {k:'pagado', label:'Pagó el total', type:'toggle', value:x.pagado},
     {k:'bonif', label:'Sin cargo (anfitrión o invitado)', type:'toggle', value:x.bonif},
     {k:'notas', label:'Notas', type:'textarea', value:x.notas, ph:'Alojamiento, horario de llegada…'}
-  ], onSave: async v => { if (!v.club) { toast('Poné el nombre del club.'); return; } const old = !isNew && x.club; const d = Object.assign({}, isNew ? {} : {convId:x.convId}, v, {ejemplo:false}); const cid = await syncInsc(d, isNew ? null : x); if (cid) d.convId = cid; else delete d.convId; await dbSave('insc', isNew ? null : x.id, d); if (old && old.trim() !== v.club.trim()) renameTeam(old, v.club.trim()); },
+  ], onSave: async v => { if (!v.club) { toast('Poné el nombre del club.'); return; } const old = !isNew && x.club; const d = Object.assign({}, isNew ? {} : {convId:x.convId}, v, {ejemplo:false}); const cid = await syncInsc(d, isNew ? null : x); if (cid) d.convId = cid; else delete d.convId; await dbSave('insc', isNew ? null : x.id, d); if (old && old.trim() !== v.club.trim()) renameTeam(old, v.club.trim(), (isNew ? v : x).comp || v.comp); },
      onDelete: isNew ? null : async () => { await unconfirmConv(x).catch(() => {}); dbDel('insc', x.id); }});
 }
 function fiestaForm(x){
