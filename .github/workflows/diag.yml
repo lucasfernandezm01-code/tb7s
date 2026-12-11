@@ -1,0 +1,14 @@
+name: diag
+on:
+  push:
+    paths: ['.github/workflows/diag.yml']
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          K=$(curl -s https://raw.githubusercontent.com/${{ github.repository }}/main/index.html | grep -o "sb_publishable_[A-Za-z0-9_-]*" | head -1)
+          curl -s "https://vemvjxozfchaitlmlypb.supabase.co/rest/v1/tb_state?id=eq.1&select=updated_at,data" -H "apikey: $K" -H "Authorization: Bearer $K" > s.json
+          python3 -c "
+          import json;d=json.load(open('s.json'))[0]['data']
+          print('JSON'+json.dumps({'g':[c for c in d['comps'] if c['id']=='futbol'][0]['grupos'],'p':[m for m in d['partidos'] if m['c']=='futbol']},ensure_ascii=False))"
