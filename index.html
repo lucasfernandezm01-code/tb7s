@@ -418,7 +418,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261211110952';
+const APP_V = '20261211154237';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -1444,6 +1444,27 @@ async function hockeyRegl(){
     }
   } catch (e) { console.warn(e); }
 }
+/* 11/12: en hockey quedó un equipo inventado ("St. Catherine's") en lugar de uno anotado: se reemplaza por el anotado que falta en el fixture. */
+async function hockeyFixPh(){
+  try {
+    const {error:e0} = await sb.from('adm_docs').insert({col:'adm', id:'hockey_fixph1', data:{at:new Date().toISOString()}}); if (e0) return;
+    for (let k = 0, error = {}; k < 5 && error; k++) {
+      const {data:row} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle();
+      const st = clone(mustRow(row)), c = st.comps.find(c => c.id === 'hockey'); if (!c) return;
+      const inFix = c.grupos.flatMap(g => g.equipos), regs = A.insc.filter(i => i.comp === 'hockey' && !i.ejemplo).map(i => i.club.trim());
+      const missing = regs.filter(r => !inFix.some(e => norm(e) === norm(r)));
+      const fake = inFix.filter(e => (EX_SLOTS.hockey || []).includes(e) && !regs.some(r => norm(r) === norm(e)));
+      if (!fake.length) return;
+      if (missing.length !== fake.length) { toast('Hockey: hay ' + fake.length + ' equipo(s) de ejemplo en el fixture (' + fake.join(', ') + ') y ' + missing.length + ' anotado(s) sin lugar' + (missing.length ? ' (' + missing.join(', ') + ')' : '') + '. Avisale a Claude.'); return; }
+      const M = {}; fake.forEach((f, i) => M[f] = missing[i]); const sw = s => M[s] || s;
+      c.grupos.forEach(g => { g.equipos = g.equipos.map(sw); });
+      st.partidos.forEach(m => { if (m.c === 'hockey') { m.l = sw(m.l); m.v = sw(m.v); } });
+      const now = new Date().toISOString();
+      ({error} = await writeState(st, row.updated_at, now));
+      if (!error) { lastUpd = now; setBase(st); toast('Hockey: ' + fake.map(f => f + ' → ' + M[f]).join(', ')); }
+    }
+  } catch (e) { console.warn(e); }
+}
 async function swapExample(key, oldName, match, fallback){
   try {
     const {error:e0} = await sb.from('adm_docs').upsert({col:'adm', id:key, data:{at:new Date().toISOString()}}); if (e0) return;
@@ -1546,6 +1567,7 @@ function renameInState(st, oldN, newN, cid){
     if (cid && c.id !== cid) return; /* solo el deporte de esa inscripción */
     const had = c.grupos.some(g => g.equipos.some(same)); if (!had) return;
     const dupe = c.grupos.some(g => g.equipos.some(e => norm(e) === norm(newN) && !same(e)));
+    if (dupe && c.oficial) { renameInState.dupe = newN; return; } /* fixture oficial: no se inventan equipos para resolver nombres repetidos */
     if (dupe) {
       const slots = (EX_SLOTS[c.id] || []).filter(x => !c.grupos.some(g => g.equipos.includes(x)));
       const ph = slots[0] || 'Equipo a definir', isDupe = n => norm(n) === norm(newN) && !same(n);
@@ -1563,7 +1585,8 @@ async function renameTeam(oldN, newN, cid){
     for (let k = 0, error = {}; k < 5 && error; k++) {
       const {data:row} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle();
       const st = clone(mustRow(row));
-      if (!renameInState(st, oldN, newN, cid)) { toast('Ojo: "' + oldN + '" no figura en el fixture, así que ahí no cambió. Avisá para corregirlo.'); return; }
+      renameInState.dupe = null;
+      if (!renameInState(st, oldN, newN, cid)) { toast(renameInState.dupe ? 'Ojo: ya hay un equipo "' + newN + '" en el fixture, así que ahí no cambié el nombre. Revisá que no esté repetido.' : 'Ojo: "' + oldN + '" no figura en el fixture, así que ahí no cambió. Avisá para corregirlo.'); return; }
       const now = new Date().toISOString();
       ({error} = await writeState(st, row.updated_at, now));
       if (!error) { lastUpd = now; setBase(st); toast('Fixture y tabla actualizados con el nombre nuevo'); }
@@ -2157,7 +2180,7 @@ async function loadAdmin(){
   const r2 = await sb.from('admins').select('email').order('email'); admins = (r2.data || []).map(x => x.email);
   dbState = 'on'; render();
   if (A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
-  if (!window.__fixBusy) { window.__fixBusy = true; installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.itin_v3) await itinV3(); if (!adm.rugby_oficial1) await rugbyOficial(); if (!adm.futbol_oficial2) await futbolOficial(); if (!adm.futbol_conf1) await futbolConf(); if (!adm.futbol_swap1) await futbolSwap(); if (!adm.futbol_regl1) await futbolRegl(); if (!adm.hockey_oficial1) await hockeyOficial(); if (!adm.hockey_regl2) await hockeyRegl(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); }).finally(() => { window.__fixBusy = false; }); }
+  if (!window.__fixBusy) { window.__fixBusy = true; installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.itin_v3) await itinV3(); if (!adm.rugby_oficial1) await rugbyOficial(); if (!adm.futbol_oficial2) await futbolOficial(); if (!adm.futbol_conf1) await futbolConf(); if (!adm.futbol_swap1) await futbolSwap(); if (!adm.futbol_regl1) await futbolRegl(); if (!adm.hockey_oficial1) await hockeyOficial(); if (!adm.hockey_regl2) await hockeyRegl(); if (!adm.hockey_fixph1) await hockeyFixPh(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); }).finally(() => { window.__fixBusy = false; }); }
   if (!adm.fix_arand) fixArand();
   else if (!adm.fix_avclean) sb.from('adm_docs').upsert({col:'adm', id:'fix_avclean', data:{at:new Date().toISOString()}}).then(r => { if (!r.error && (S.avisos || []).some(x => x.at < '2026-10-27T02:30:00Z')) avSave(list => list.filter(x => x.at >= '2026-10-27T02:30:00Z'), 'Avisos de prueba borrados'); });
   if (A.conv.length && !adm.convfix_urba2026) fixUrba2026();
