@@ -115,6 +115,12 @@ td.team,th.team{text-align:left;overflow:hidden;text-overflow:ellipsis;font-weig
 td.pos{width:26px;color:var(--muted);font-weight:700;position:relative}
 tr.q td.pos{color:var(--sea)}
 tr.q td.pos::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--sea)}
+tr.cp-oro td{background:#FFF4CC}tr.cp-plata td{background:#EEF1F4}tr.cp-bronce td{background:#F8E7D8}
+tr.cp-oro td.pos{color:#9A7300}tr.cp-plata td.pos{color:#5E6B78}tr.cp-bronce td.pos{color:#8E4E1E}
+tr.cp-oro td.pos::before,tr.cp-plata td.pos::before,tr.cp-bronce td.pos::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:4px;border-radius:2px}
+tr.cp-oro td.pos::before{background:#D4A017}tr.cp-plata td.pos::before{background:#9AA5B1}tr.cp-bronce td.pos::before{background:#C0773A}
+.cp-leg{display:flex;gap:10px;flex-wrap:wrap;margin:8px 2px 0;font-size:12px;font-weight:700;color:var(--muted)}
+.cp-leg span{display:inline-flex;align-items:center;gap:5px}.cp-leg i{width:12px;height:12px;border-radius:3px;display:inline-block}
 td.pts{font-family:var(--display);font-weight:800;font-size:15px}
 .grp-head{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px 0}
 .grp-head b{font-family:var(--display);font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
@@ -411,7 +417,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261211012752';
+const APP_V = '20261211101709';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -558,6 +564,13 @@ function bestOf(c, pos){
   return rs[0] || null;
 }
 /* Qué puestos pasan a playoffs según los cruces cargados ("1° A", "Mejor 2°"). Sin cruces: los dos primeros. */
+/* A qué copa va cada puesto según los cruces cargados ("1° A" en Oro, "3° A" en Plata…). */
+function copaOf(c, g, i){
+  const re = new RegExp('^' + (i + 1) + '° ?' + g.id + '$');
+  const m = S.partidos.find(m => m.c === c.id && !m.g && (re.test(m.l || '') || re.test(m.v || '')));
+  if (!m) return '';
+  const f = norm(m.f || ''); return f.includes('oro') ? 'oro' : f.includes('plata') ? 'plata' : f.includes('bronce') ? 'bronce' : '';
+}
 function qualifies(c, g, i, row){
   const refs = S.partidos.filter(m => m.c === c.id && !m.g && !/plata|bronce|cuchara/i.test(m.f || '')).flatMap(m => [m.l, m.v]);
   if (!refs.length) return i < 2;
@@ -767,10 +780,12 @@ function viewTabla(){
       <table><colgroup><col class="c-pos"><col><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n">${W ? '<col class="c-x"><col class="c-x">' : ''}<col class="c-d"><col class="c-p"></colgroup><thead><tr><th></th><th class="team">Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th>${W ? '<th title="A favor">AF</th><th title="En contra">EC</th>' : ''}<th>Dif</th><th>Pts</th></tr></thead>
       <tbody>${rows.map((r, i) => { const key = c.id + '|' + r.t, open = teamSel === key;
         const mine = myTeams[c.id] && norm(myTeams[c.id]) === norm(r.t);
-        return `<tr class="trow${qualifies(c, g, i, r) ? ' q' : ''}${open ? ' open' : ''}${mine ? ' mine' : ''}" data-act="team" data-id="${esc(key)}" tabindex="0" aria-expanded="${open}"><td class="pos">${i + 1}</td><td class="team">${crest(r.t, c.id)}${esc(r.t)}<span class="chev" aria-hidden="true">${open ? '▴' : '▾'}</span></td><td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td>${W ? `<td>${r.pf}</td><td>${r.pc}</td>` : ''}<td>${r.pf - r.pc > 0 ? '+' : ''}${r.pf - r.pc}</td><td class="pts">${r.pts}</td></tr>${open ? `<tr class="tm-row"><td colspan="${W ? 10 : 8}">${teamMatches(c, r.t)}</td></tr>` : ''}`; }).join('')}</tbody></table></div>`;
+        const cp = copaOf(c, g, i);
+        return `<tr class="trow${cp ? ' cp-' + cp : qualifies(c, g, i, r) ? ' q' : ''}${open ? ' open' : ''}${mine ? ' mine' : ''}" data-act="team" data-id="${esc(key)}" tabindex="0" aria-expanded="${open}"><td class="pos">${i + 1}</td><td class="team">${crest(r.t, c.id)}${esc(r.t)}<span class="chev" aria-hidden="true">${open ? '▴' : '▾'}</span></td><td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td>${W ? `<td>${r.pf}</td><td>${r.pc}</td>` : ''}<td>${r.pf - r.pc > 0 ? '+' : ''}${r.pf - r.pc}</td><td class="pts">${r.pts}</td></tr>${open ? `<tr class="tm-row"><td colspan="${W ? 10 : 8}">${teamMatches(c, r.t)}</td></tr>` : ''}`; }).join('')}</tbody></table></div>`;
     }).join('') : '<div class="empty">Sin grupos cargados.</div>'}
+    ${(() => { const cps = new Set(c.grupos.flatMap(g => g.equipos.map((_, i) => copaOf(c, g, i))).filter(Boolean)); return cps.size ? `<div class="cp-leg">${[['oro','Copa de Oro','#D4A017'],['plata','Copa de Plata','#9AA5B1'],['bronce','Copa de Bronce','#C0773A']].filter(x => cps.has(x[0])).map(x => `<span><i style="background:${x[2]}"></i>${x[1]}</span>`).join('')}</div>` : ''; })()}
     ${reglamento(c)}
-  </section>`).join('') + `<p class="legend">Tocá un equipo para ver sus partidos. Los marcados pasan a la Copa de Oro.${cs.some(c => c.reglamento) ? '' : ' Desempate: puntos, diferencia, a favor.'}</p>`;
+  </section>`).join('') + `<p class="legend">Tocá un equipo para ver sus partidos. Los colores marcan a qué copa pasa cada puesto.${cs.some(c => c.reglamento) ? '' : ' Desempate: puntos, diferencia, a favor.'}</p>`;
 }
 function viewAgenda(){
   /* Lo que es antes de las 6 de la mañana va al final (la fiesta sigue después de medianoche). */
