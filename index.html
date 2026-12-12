@@ -403,6 +403,9 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 .mine-r.G{background:#2e9d5b}.mine-r.P{background:#c0392b}
 .rs-pw{margin-top:8px;padding:8px;border-radius:10px;background:var(--sea-soft,#e8f4fb);font-size:13px;font-weight:700}
 .rs-pw .seg{margin-top:6px}
+.te-btn{margin-top:6px;background:none;border:0;padding:4px 0;font-size:12px;font-weight:700;color:var(--muted,#667);text-decoration:underline;cursor:pointer}
+.te-box{margin-top:8px;padding:10px;border-radius:10px;background:var(--sea-soft,#e8f4fb)}
+.te-l{display:block;font-size:12px;font-weight:700;margin-top:6px}.te-l select{display:block;width:100%;margin-top:3px;padding:8px;border-radius:8px;border:1px solid #ccd;font:inherit;font-size:14px}
 .tb-box{margin-top:8px;padding:10px;border-radius:12px;background:#fff4d6;border:2px solid var(--gold,#f5b301)}
 .tb-box.ok{background:var(--sea-soft,#e8f4fb);border-color:transparent}
 .tb-t{font-weight:800;font-size:14px}.tb-q{font-size:13px;margin-top:6px}.tb-ord{font-size:14px;margin:6px 0}
@@ -423,7 +426,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261212060808';
+const APP_V = '20261212061650';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -650,14 +653,16 @@ function findRef(cid, ref, copa){
 }
 /* Ganador de un partido: por tanteador, o si empataron (playoffs) el que se marcó por penales o drops. */
 const winSide = m => m.gl == null || m.gv == null ? null : m.gl > m.gv ? 'l' : m.gv > m.gl ? 'v' : (m.pw || null);
-function rn(m, side){ return resolveName(m.c, m[side], (parseFase(m.f) || {}).copa); }
+/* xl / xv: equipo puesto a mano por un organizador en un cruce de playoffs (pisa al automático). */
+const sideRef = (m, side) => (m['x' + side] || '').trim() || m[side];
+function rn(m, side){ return resolveName(m.c, sideRef(m, side), (parseFase(m.f) || {}).copa); }
 function resolveName(cid, name, copa, depth){
   const w = /^(Ganador|Perdedor)\s+(.+)$/i.exec(name || '');
   if (w) {
     const m = (depth || 0) < 6 && findRef(cid, w[2], copa);
     if (!m || m.e !== 'final' || !winSide(m)) return {n:name, ph:true};
     const mc = (parseFase(m.f) || {}).copa;
-    const L = resolveName(cid, m.l, mc, (depth || 0) + 1), V = resolveName(cid, m.v, mc, (depth || 0) + 1);
+    const L = resolveName(cid, sideRef(m, 'l'), mc, (depth || 0) + 1), V = resolveName(cid, sideRef(m, 'v'), mc, (depth || 0) + 1);
     const win = winSide(m) === 'l', pick = /^g/i.test(w[1]) ? (win ? L : V) : (win ? V : L);
     return pick.ph ? {n:name, ph:true} : pick;
   }
@@ -920,6 +925,10 @@ function admRes(){
     return `<div class="rs-card${e === 'jugando' ? ' live' : ''}${pend ? ' rs-pend' : ''}" id="rs_${m.id}">
       <div class="rs-h"><span class="num">${esc(m.h || '')} · ${esc(m.k || '')} · ${esc(m.f || '')}</span>${pend ? '<span style="color:var(--gold-d,#b8860b);font-weight:800">Sin guardar</span>' : e === 'final' ? '<span class="tag fin">Final</span>' : e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : ''}</div>
       ${row('l', rn(m, 'l').n, gl)}${row('v', rn(m, 'v').n, gv)}
+      ${!m.g ? (teamEdit.has(m.id) ? (() => { const c = compById(m.c), opts = [...new Set((c ? c.grupos : []).flatMap(g => g.equipos))].sort((a, b) => a.localeCompare(b));
+        const sel = side => { const cur = rn(m, side), v = cur.ph ? '' : cur.n; return `<label class="te-l">${side === 'l' ? 'Equipo 1' : 'Equipo 2'}<select data-tin="${m.id}|${side}"><option value="">Automático: ${esc((() => { const r = resolveName(m.c, m[side], (parseFase(m.f) || {}).copa); return r.ph ? m[side] : r.n; })())}</option>${opts.map(o => `<option${o === v && m['x' + side] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`; };
+        return `<div class="te-box"><div class="tb-q"><b>Cambiar equipos de este cruce</b> (pisa lo que calcula la app; "automático" lo devuelve)</div>${sel('l')}${sel('v')}<div style="display:flex;gap:6px;margin-top:8px"><button class="btn primary" data-act="tesave" data-id="${m.id}">Guardar equipos</button><button class="btn" data-act="teclose" data-id="${m.id}">Cancelar</button></div></div>`; })()
+        : `<button class="te-btn" data-act="teopen" data-id="${m.id}">${m.xl || m.xv ? '✎ Equipos puestos a mano · cambiar' : '✎ Cambiar equipos'}</button>`) : ''}
       ${!m.g && gl != null && gv != null && gl !== '' && gv !== '' && +gl === +gv ? (() => { const pw = 'pw' in p ? p.pw : m.pw, pm = ('pm' in p ? p.pm : m.pm) || 'drops'; return `<div class="rs-pw"><span>Empate: ¿quién ganó${m.c === 'rugby' ? '' : ' por ' + (m.c === 'hockey' ? 'shoot-outs' : 'penales')}?</span>${m.c === 'rugby' ? `<div class="seg" role="group">${[['drops', 'Por drops'], ['oro', 'Por punto de oro']].map(([k, t]) => `<button data-act="rpm" data-id="${m.id}" data-e="${k}" aria-pressed="${pm === k}">${t}</button>`).join('')}</div>` : ''}<div class="seg" role="group">${['l', 'v'].map(s => `<button data-act="rpw" data-id="${m.id}" data-e="${s}" aria-pressed="${pw === s}">${esc(rn(m, s).n)}</button>`).join('')}</div></div>`; })() : ''}
       <div class="rs-f"><div class="seg" role="group" aria-label="Estado">${(noLive(m.c) ? [['prog','Próximo'],['final','Final']] : [['prog','Prog.'],['jugando','En juego'],['final','Final']]).map(([k, l]) => `<button data-act="rst" data-id="${m.id}" data-e="${k}" aria-pressed="${e === k}">${l}</button>`).join('')}</div><button class="btn primary" data-act="rsave" data-id="${m.id}"${pend ? '' : ' disabled'}>Guardar</button></div>
     </div>`;
@@ -930,7 +939,23 @@ function admRes(){
     <p class="muted" style="font-size:13px;margin:10px 2px 0">Cargá el resultado y tocá <b>Guardar</b>: se publica al instante para todos. Poné el resultado final: el partido pasa solo a "Final".</p>
     ${ms.length ? withHeads(ms, card) : '<div class="empty" style="margin-top:12px">No hay partidos acá.</div>'}`;
 }
-let tbPend = {};
+let tbPend = {}; const teamEdit = new Set();
+async function saveTeams(id, xl, xv){
+  for (let i = 0; i < 4; i++) {
+    try {
+      const {data:row, error:e1} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle(); if (e1) throw e1;
+      const st = clone(mustRow(row)), m = st.partidos.find(x => x.id === id); if (!m) { toast('Ese partido ya no existe.'); return; }
+      if (xl) m.xl = xl; else delete m.xl; if (xv) m.xv = xv; else delete m.xv;
+      const now = new Date().toISOString();
+      const {data:up, error:e2} = await sb.from('tb_state').update({data:st, updated_at:now}).eq('id', 1).eq('updated_at', row.updated_at).select('updated_at');
+      if (e2) throw e2;
+      if (!up || !up.length) continue;
+      teamEdit.delete(id); lastUpd = now; setBase(st); toast('Equipos guardados: ' + rn(m, 'l').n + ' vs ' + rn(m, 'v').n);
+      return;
+    } catch (e) { break; }
+  }
+  toast('No se pudo guardar. Revisá la conexión y probá de nuevo.'); render();
+}
 const tandaDe = cid => cid === 'rugby' ? 'drops' : cid === 'hockey' ? 'shoot-outs' : 'penales';
 function tbBlock(){
   const all = tiesList(), mine = all.filter(t => t.c === resComp), otros = all.filter(t => t.c !== resComp && !t.done);
@@ -1701,7 +1726,7 @@ function renameInState(st, oldN, newN, cid){
       st.partidos.forEach(m => { if (m.c === c.id) { if (isDupe(m.l)) m.l = ph; if (isDupe(m.v)) m.v = ph; } });
     }
     c.grupos.forEach(g => { g.equipos = g.equipos.map(e => same(e) ? newN : e); });
-    st.partidos.forEach(m => { if (m.c === c.id) { if (same(m.l)) m.l = newN; if (same(m.v)) m.v = newN; } });
+    st.partidos.forEach(m => { if (m.c === c.id) { if (same(m.l)) m.l = newN; if (same(m.v)) m.v = newN; if (m.xl && same(m.xl)) m.xl = newN; if (m.xv && same(m.xv)) m.xv = newN; } });
     ch = true;
   });
   return ch;
@@ -2211,6 +2236,10 @@ document.addEventListener('click', e => {
   else if (a === 'rfil') { resFil = id; saveUI(); render(); }
   else if (a === 'rsc') { const m = S.partidos.find(x => x.id === id); if (!m) return; const k = b.dataset.side === 'l' ? 'gl' : 'gv', p = resPend[id] || {}, cur = (k in p ? p[k] : m[k]) || 0; resSet(id, {[k]:Math.max(0, +cur + Number(b.dataset.d))}); render(); }
   else if (a === 'rst') { resSet(id, {e:b.dataset.e}); render(); }
+  else if (a === 'teopen') { teamEdit.add(id); render(); }
+  else if (a === 'teclose') { teamEdit.delete(id); render(); }
+  else if (a === 'tesave') { const v = side => { const el = document.querySelector(`[data-tin="${id}|${side}"]`); return el ? el.value.trim() : ''; }; const xl = v('l'), xv = v('v');
+    if (xl && xl === xv) { toast('Elegiste el mismo equipo de los dos lados.'); return; } saveTeams(id, xl, xv); }
   else if (a === 'tbpick') { const k = b.dataset.id, t = tiesList().find(x => x.k === k); if (!t) { render(); return; }
     const pk = tbPend[k] = (tbPend[k] || []).concat(b.dataset.e);
     if (pk.length >= t.teams.length - 1) { const order = pk.concat(t.teams.filter(x => !pk.includes(x))); saveTb(b.dataset.c, k, order); }
