@@ -418,7 +418,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261212002357';
+const APP_V = '20261212055917';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -688,8 +688,8 @@ function matchCard(m){
   const mt = myTeams[m.c], isMine = mt && (norm(L.n) === norm(mt) || norm(V.n) === norm(mt));
   return `<${el} class="match${m.e === 'jugando' ? ' live' : ''}${isMine ? ' mine' : ''}" ${editMode ? `data-act="score" data-id="${m.id}"` : ''}>
     <div class="m-top"><span class="num">${esc(m.h)} · ${esc(m.k)} · ${esc(m.f)}</span><span style="display:flex;gap:4px">${isMine ? '<span class="tag mine-tag">★ Tu equipo</span>' : ''}${tagc}${tag}</span></div>
-    <div class="m-row"><span class="m-team${L.ph ? ' ph' : ''}${wl ? ' win' : ''}">${L.ph ? '' : crest(L.n, m.c)}${esc(L.n)}</span><span class="m-score num${has && wv ? ' lose' : ''}">${has ? m.gl : ''}${pen && wl ? `<small class="pen"> (${m.c === 'rugby' ? 'drops' : m.c === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</span></div>
-    <div class="m-row"><span class="m-team${V.ph ? ' ph' : ''}${wv ? ' win' : ''}">${V.ph ? '' : crest(V.n, m.c)}${esc(V.n)}</span><span class="m-score num${has && wl ? ' lose' : ''}">${has ? m.gv : ''}${pen && wv ? `<small class="pen"> (${m.c === 'rugby' ? 'drops' : m.c === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</span></div>
+    <div class="m-row"><span class="m-team${L.ph ? ' ph' : ''}${wl ? ' win' : ''}">${L.ph ? '' : crest(L.n, m.c)}${esc(L.n)}</span><span class="m-score num${has && wv ? ' lose' : ''}">${has ? m.gl : ''}${pen && wl ? `<small class="pen"> (${m.c === 'rugby' ? (m.pm === 'oro' ? 'p. oro' : 'drops') : m.c === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</span></div>
+    <div class="m-row"><span class="m-team${V.ph ? ' ph' : ''}${wv ? ' win' : ''}">${V.ph ? '' : crest(V.n, m.c)}${esc(V.n)}</span><span class="m-score num${has && wl ? ' lose' : ''}">${has ? m.gv : ''}${pen && wv ? `<small class="pen"> (${m.c === 'rugby' ? (m.pm === 'oro' ? 'p. oro' : 'drops') : m.c === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</span></div>
   </${el}>`;
 }
 /* Tabla: ir directo a un equipo (abre sus partidos y lo centra en pantalla). */
@@ -767,7 +767,7 @@ function viewPlayoffs(c){
   const mine = myTeams[c.id];
   const rondas = RONDAS.filter(r => r[0] !== 'tercero' && ms.some(x => x.f.copa === cp && x.f.ronda === r[0]));
   const box = x => { const m = x.m, L = rn(m, 'l'), V = rn(m, 'v'), has = m.gl != null && m.gv != null && m.e !== 'prog', fin = m.e === 'final' && has;
-    const row = (T, g, won) => `<div class="bk-t${won ? ' win' : ''}${fin && !won ? ' lose' : ''}${mine && !T.ph && norm(T.n) === norm(mine) ? ' mine' : ''}"><span class="bk-n">${T.ph ? '' : crest(T.n, c.id)}<span${T.ph ? ' class="ph"' : ''}>${esc(T.ph ? T.n.replace(/\bSF\s?(\d)/i, 'Semi $1').replace(/\b(CF|QF)\s?(\d)/i, 'Cuartos $2') : T.n)}</span></span><b class="num">${has ? g : ''}${won && fin && m.gl === m.gv ? `<small class="pen"> (${c.id === 'rugby' ? 'drops' : c.id === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</b></div>`;
+    const row = (T, g, won) => `<div class="bk-t${won ? ' win' : ''}${fin && !won ? ' lose' : ''}${mine && !T.ph && norm(T.n) === norm(mine) ? ' mine' : ''}"><span class="bk-n">${T.ph ? '' : crest(T.n, c.id)}<span${T.ph ? ' class="ph"' : ''}>${esc(T.ph ? T.n.replace(/\bSF\s?(\d)/i, 'Semi $1').replace(/\b(CF|QF)\s?(\d)/i, 'Cuartos $2') : T.n)}</span></span><b class="num">${has ? g : ''}${won && fin && m.gl === m.gv ? `<small class="pen"> (${c.id === 'rugby' ? (m.pm === 'oro' ? 'p. oro' : 'drops') : c.id === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</b></div>`;
     return `<div class="bk-m${m.e === 'jugando' ? ' live' : ''}"><div class="bk-h"><span>${esc(x.f.label)}${x.f.num ? ' ' + x.f.num : ''}</span><span class="num">${m.e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : esc(m.h) + ' · ' + esc(m.k)}</span></div>${row(L, m.gl, fin && winSide(m) === 'l')}${row(V, m.gv, fin && winSide(m) === 'v')}</div>`; };
   const champ = (() => { const f = ms.find(x => x.f.copa === cp && x.f.ronda === 'final'); if (!f || f.m.e !== 'final' || !winSide(f.m)) return null; const w = winSide(f.m) === 'l' ? rn(f.m, 'l') : rn(f.m, 'v'); return w.ph ? null : w.n; })();
   const third = ms.filter(x => x.f.copa === cp && x.f.ronda === 'tercero');
@@ -882,7 +882,7 @@ function admRes(){
     return `<div class="rs-card${e === 'jugando' ? ' live' : ''}${pend ? ' rs-pend' : ''}" id="rs_${m.id}">
       <div class="rs-h"><span class="num">${esc(m.h || '')} · ${esc(m.k || '')} · ${esc(m.f || '')}</span>${pend ? '<span style="color:var(--gold-d,#b8860b);font-weight:800">Sin guardar</span>' : e === 'final' ? '<span class="tag fin">Final</span>' : e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : ''}</div>
       ${row('l', rn(m, 'l').n, gl)}${row('v', rn(m, 'v').n, gv)}
-      ${!m.g && gl != null && gv != null && gl !== '' && gv !== '' && +gl === +gv ? (() => { const pw = 'pw' in p ? p.pw : m.pw; return `<div class="rs-pw"><span>Empate: ¿quién ganó por ${m.c === 'rugby' ? 'drops' : m.c === 'hockey' ? 'shoot-outs' : 'penales'}?</span><div class="seg" role="group">${['l', 'v'].map(s => `<button data-act="rpw" data-id="${m.id}" data-e="${s}" aria-pressed="${pw === s}">${esc(rn(m, s).n)}</button>`).join('')}</div></div>`; })() : ''}
+      ${!m.g && gl != null && gv != null && gl !== '' && gv !== '' && +gl === +gv ? (() => { const pw = 'pw' in p ? p.pw : m.pw, pm = ('pm' in p ? p.pm : m.pm) || 'drops'; return `<div class="rs-pw"><span>Empate: ¿quién ganó${m.c === 'rugby' ? '' : ' por ' + (m.c === 'hockey' ? 'shoot-outs' : 'penales')}?</span>${m.c === 'rugby' ? `<div class="seg" role="group">${[['drops', 'Por drops'], ['oro', 'Por punto de oro']].map(([k, t]) => `<button data-act="rpm" data-id="${m.id}" data-e="${k}" aria-pressed="${pm === k}">${t}</button>`).join('')}</div>` : ''}<div class="seg" role="group">${['l', 'v'].map(s => `<button data-act="rpw" data-id="${m.id}" data-e="${s}" aria-pressed="${pw === s}">${esc(rn(m, s).n)}</button>`).join('')}</div></div>`; })() : ''}
       <div class="rs-f"><div class="seg" role="group" aria-label="Estado">${(noLive(m.c) ? [['prog','Próximo'],['final','Final']] : [['prog','Prog.'],['jugando','En juego'],['final','Final']]).map(([k, l]) => `<button data-act="rst" data-id="${m.id}" data-e="${k}" aria-pressed="${e === k}">${l}</button>`).join('')}</div><button class="btn primary" data-act="rsave" data-id="${m.id}"${pend ? '' : ' disabled'}>Guardar</button></div>
     </div>`;
   };
@@ -901,7 +901,7 @@ function resSet(id, patch){
 async function saveResult(id){
   const p = resPend[id]; if (!p) return;
   { const m0 = S.partidos.find(x => x.id === id), gl = m0 && ('gl' in p ? p.gl : m0.gl), gv = m0 && ('gv' in p ? p.gv : m0.gv), e = m0 && (p.e || m0.e), pw = m0 && ('pw' in p ? p.pw : m0.pw);
-    if (m0 && !m0.g && e === 'final' && gl != null && gv != null && gl !== '' && gv !== '' && +gl === +gv && !pw) { toast('Empate: marcá quién ganó por ' + (m0.c === 'rugby' ? 'drops' : m0.c === 'hockey' ? 'shoot-outs' : 'penales') + ' antes de guardar.'); render(); return; } }
+    if (m0 && !m0.g && e === 'final' && gl != null && gv != null && gl !== '' && gv !== '' && +gl === +gv && !pw) { toast('Empate: marcá quién ganó por ' + (m0.c === 'rugby' ? 'drops o punto de oro' : m0.c === 'hockey' ? 'shoot-outs' : 'penales') + ' antes de guardar.'); render(); return; } }
   const btn = document.querySelector(`[data-act=rsave][data-id="${id}"]`); if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
   for (let i = 0; i < 4; i++) {
     try {
@@ -911,7 +911,9 @@ async function saveResult(id){
       if ('gv' in p) m.gv = p.gv == null || p.gv === '' ? null : Math.max(0, +p.gv || 0);
       if (p.e) m.e = p.e;
       if ('pw' in p) m.pw = p.pw;
-      if (m.gl == null || m.gv == null || m.gl !== m.gv || m.g) delete m.pw;
+      if ('pm' in p) m.pm = p.pm;
+      if (m.gl == null || m.gv == null || m.gl !== m.gv || m.g) { delete m.pw; delete m.pm; }
+      if (m.c !== 'rugby' || !m.pw || m.pm !== 'oro') delete m.pm;
       if (m.e === 'prog') { m.gl = null; m.gv = null; } else { if (m.gl == null) m.gl = 0; if (m.gv == null) m.gv = 0; }
       const now = new Date().toISOString();
       const {data:up, error:e2} = await sb.from('tb_state').update({data:st, updated_at:now}).eq('id', 1).eq('updated_at', row.updated_at).select('updated_at');
@@ -2138,6 +2140,7 @@ document.addEventListener('click', e => {
   else if (a === 'rfil') { resFil = id; saveUI(); render(); }
   else if (a === 'rsc') { const m = S.partidos.find(x => x.id === id); if (!m) return; const k = b.dataset.side === 'l' ? 'gl' : 'gv', p = resPend[id] || {}, cur = (k in p ? p[k] : m[k]) || 0; resSet(id, {[k]:Math.max(0, +cur + Number(b.dataset.d))}); render(); }
   else if (a === 'rst') { resSet(id, {e:b.dataset.e}); render(); }
+  else if (a === 'rpm') { resSet(id, {pm:b.dataset.e}); render(); }
   else if (a === 'rpw') { const m = S.partidos.find(x => x.id === id), pp = resPend[id] || {}; resSet(id, Object.assign({pw:b.dataset.e}, m && (pp.e || m.e) === 'prog' ? {e:'final'} : {})); render(); }
   else if (a === 'rsave') saveResult(id);
   else if (a === 'newinsc') inscForm(null);
