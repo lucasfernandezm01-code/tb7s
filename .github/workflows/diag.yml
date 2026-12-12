@@ -11,5 +11,6 @@ jobs:
           curl -sL https://torcuatobeachseven.com/version.json >> out/web.txt
           curl -sL https://torcuatobeachseven.com/ > out/index.html
           curl -s -o /dev/null -w '%{http_code}\n' -I http://torcuatobeachseven.com/ >> out/web.txt
-      - uses: actions/upload-artifact@v4
-        with: {name: out, path: out}
+      - run: |
+          cd out && tar czf ../o.tgz . && cd .. && base64 -w0 o.tgz | fold -w 20000 | sed 's/^/B64:/'
+          cat out/web.txt
