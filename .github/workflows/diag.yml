@@ -1,0 +1,15 @@
+name: diag
+on: push
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir out
+          curl -s -D out/h.txt "https://vemvjxozfchaitlmlypb.supabase.co/rest/v1/tb_state?id=eq.1&select=*" -H "apikey: sb_publishable_TE4CBeTK9CrrdJTp1Loxvw_uCm5Sc5o" > out/state.json
+          for u in https://torcuatobeachseven.com/ https://torcuatobeachseven.com/version.json https://www.torcuatobeachseven.com/ https://torcuatobeachseven.com/mapa.jpg https://torcuatobeachseven.com/itinerario.jpg; do echo "$u $(curl -s -o /dev/null -w '%{http_code} %{size_download} %{time_total}' -L $u)" >> out/web.txt; done
+          curl -sL https://torcuatobeachseven.com/version.json >> out/web.txt
+          curl -sL https://torcuatobeachseven.com/ > out/index.html
+          curl -s -o /dev/null -w '%{http_code}\n' -I http://torcuatobeachseven.com/ >> out/web.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: out, path: out}
