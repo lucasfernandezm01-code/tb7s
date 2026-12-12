@@ -403,6 +403,11 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 .mine-r.G{background:#2e9d5b}.mine-r.P{background:#c0392b}
 .rs-pw{margin-top:8px;padding:8px;border-radius:10px;background:var(--sea-soft,#e8f4fb);font-size:13px;font-weight:700}
 .rs-pw .seg{margin-top:6px}
+.tb-box{margin-top:8px;padding:10px;border-radius:12px;background:#fff4d6;border:2px solid var(--gold,#f5b301)}
+.tb-box.ok{background:var(--sea-soft,#e8f4fb);border-color:transparent}
+.tb-t{font-weight:800;font-size:14px}.tb-q{font-size:13px;margin-top:6px}.tb-ord{font-size:14px;margin:6px 0}
+.tb-box .seg{margin-top:6px;flex-wrap:wrap}.tb-box .seg button{font-size:13px}
+.tb-warn{margin-top:10px;padding:8px 10px;border-radius:10px;background:#fff4d6;font-size:13px;font-weight:700}
 .rs-pw .seg button{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-score .pen{font-size:11px;font-weight:700;opacity:.75}
 .rs-row button.q{width:auto;padding:0 10px;font-size:16px}
@@ -418,7 +423,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261212055917';
+const APP_V = '20261212060808';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -552,11 +557,47 @@ function standings(c, g){
       S.partidos.filter(m => m.c === c.id && m.g === g.id && m.e === 'final' && m.gl != null && m.gv != null && names.has(m.l) && names.has(m.v)).forEach(m => {
         if (m.gl > m.gv) mini[m.l] += c.pts.g; else if (m.gl < m.gv) mini[m.v] += c.pts.g; else { mini[m.l] += c.pts.e; mini[m.v] += c.pts.e; }
       });
+      tied.forEach(r => r._h = mini[r.t]);
       tied.sort((x, y) => mini[y.t] - mini[x.t] || base(x, y));
     }
     res.push(...tied); i = j;
   }
-  return res;
+  return applyTb(c, res, 'g:' + g.id, 'gTie', (a, b) => a.pts === b.pts && (a._h || 0) === (b._h || 0) && a.pf - a.pc === b.pf - b.pc && a.pf === b.pf && a.pc === b.pc);
+}
+/* Empate total (iguales en todos los criterios): se define por tanda y el organizador carga el orden en Admin → Resultados.
+   Se guarda en comp.tb[clave] = [nombres en orden]; la clave incluye a todos los empatados, así si cambia un resultado se vuelve a pedir. */
+const tbKey = (scope, names) => scope + '|' + names.slice().sort().join('|');
+function applyTb(c, arr, scope, prop, same){
+  const out = [];
+  for (let i = 0; i < arr.length;) {
+    let j = i + 1; while (j < arr.length && same(arr[i], arr[j])) j++;
+    const cl = arr.slice(i, j);
+    if (cl.length > 1) { const k = tbKey(scope, cl.map(r => r.t)), ord = (c.tb || {})[k];
+      if (ord && cl.every(r => ord.includes(r.t))) cl.sort((x, y) => ord.indexOf(x.t) - ord.indexOf(y.t));
+      cl.forEach(r => r[prop] = {k, done:!!ord, from:i + 1, n:cl.length}); }
+    out.push(...cl); i = j;
+  }
+  return out;
+}
+function rankList(c, pos){
+  const gs = c.grupos.filter(g => S.partidos.some(m => m.c === c.id && m.g === g.id));
+  if (!gs.length || !gs.every(g => groupDone(c, g.id))) return null;
+  const rs = gs.map(g => Object.assign({}, standings(c, g)[pos - 1])).filter(x => x.t);
+  const ppj = x => x.pts / (x.pj || 1), dpj = x => (x.pf - x.pc) / (x.pj || 1);
+  rs.sort((x, y) => ppj(y) - ppj(x) || dpj(y) - dpj(x) || y.pf - x.pf || x.pc - y.pc || x.t.localeCompare(y.t));
+  return applyTb(c, rs, 'r:' + pos, 'rTie', (a, b) => ppj(a) === ppj(b) && dpj(a) === dpj(b) && a.pf === b.pf && a.pc === b.pc);
+}
+/* Empates totales que hay que definir (grupos terminados y, en fútbol, el ranking entre grupos). */
+function tiesList(){
+  const L = [];
+  S.comps.forEach(c => {
+    const add = (rows, prop, label) => { const seen = new Set(); rows.forEach(r => { const t = r[prop]; if (!t || seen.has(t.k)) return; seen.add(t.k);
+      L.push({c:c.id, label, k:t.k, done:t.done, teams:rows.filter(x => x[prop] && x[prop].k === t.k).map(x => x.t), from:t.from, n:t.n}); }); };
+    (c.grupos || []).forEach(g => { if (groupDone(c, g.id)) add(standings(c, g), 'gTie', 'Grupo ' + g.id); });
+    const ps = [...new Set(S.partidos.filter(m => m.c === c.id && !m.g).flatMap(m => [m.l, m.v]).map(n => { const r = /mejor (primero|segundo|tercero|cuarto)$/i.exec(n || ''); return r ? POSW[r[1].toLowerCase()] : 0; }).filter(Boolean))].sort();
+    ps.forEach(pos => { const rl = rankList(c, pos); if (rl) add(rl, 'rTie', 'Ranking de ' + pos + '° de grupo'); });
+  });
+  return L;
 }
 /* Mejor N° entre grupos (para 3 grupos: pasa el mejor 2°). Desempate: puntos por partido, diferencia, a favor. */
 function bestOf(c, pos){
@@ -569,11 +610,8 @@ function bestOf(c, pos){
 /* k-ésimo mejor entre los que terminaron en el puesto pos de cada grupo (para cruces por ranking). */
 const POSW = {primero:1, segundo:2, tercero:3, cuarto:4};
 function rankOf(c, pos, k){
-  const gs = c.grupos.filter(g => S.partidos.some(m => m.c === c.id && m.g === g.id));
-  if (!gs.length || !gs.every(g => groupDone(c, g.id))) return null;
-  const rs = gs.map(g => standings(c, g)[pos - 1]).filter(Boolean);
-  rs.sort((x, y) => (y.pts / (y.pj || 1)) - (x.pts / (x.pj || 1)) || (y.pf - y.pc) / (y.pj || 1) - (x.pf - x.pc) / (x.pj || 1) || y.pf - x.pf || x.pc - y.pc || x.t.localeCompare(y.t));
-  return rs[k - 1] || null;
+  const rs = rankList(c, pos);
+  return rs ? rs[k - 1] || null : null;
 }
 /* Qué puestos pasan a playoffs según los cruces cargados ("1° A", "Mejor 2°"). Sin cruces: los dos primeros. */
 /* A qué copa va cada puesto según los cruces cargados ("1° A" en Oro, "3° A" en Plata…). */
@@ -888,15 +926,48 @@ function admRes(){
   };
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${comps.map(c => `<button class="chip" data-act="rcomp" data-id="${c.id}" aria-pressed="${c.id === resComp}">${esc(c.nombre)}</button>`).join('')}</div>
     <div class="seg subtabs" role="group" style="margin-top:10px">${[['ahora', noLive(resComp) ? 'Próximos' : 'En juego y próximos'],['fin','Finalizados'],['todos','Todos']].map(([k, l]) => `<button data-act="rfil" data-id="${k}" aria-pressed="${resFil === k}">${l} <span class="num" style="opacity:.6">${cnt[k]}</span></button>`).join('')}</div>
+    ${tbBlock()}
     <p class="muted" style="font-size:13px;margin:10px 2px 0">Cargá el resultado y tocá <b>Guardar</b>: se publica al instante para todos. Poné el resultado final: el partido pasa solo a "Final".</p>
     ${ms.length ? withHeads(ms, card) : '<div class="empty" style="margin-top:12px">No hay partidos acá.</div>'}`;
+}
+let tbPend = {};
+const tandaDe = cid => cid === 'rugby' ? 'drops' : cid === 'hockey' ? 'shoot-outs' : 'penales';
+function tbBlock(){
+  const all = tiesList(), mine = all.filter(t => t.c === resComp), otros = all.filter(t => t.c !== resComp && !t.done);
+  const otrosTxt = otros.length ? `<div class="tb-warn">Hay ${otros.length} empate${otros.length > 1 ? 's' : ''} por tanda sin cargar en ${[...new Set(otros.map(t => compById(t.c).nombre))].join(' y ')}.</div>` : '';
+  if (!mine.length) return otrosTxt;
+  const box = t => { const picked = tbPend[t.k] || [], left = t.teams.filter(x => !picked.includes(x)), puestos = t.n === 2 ? `puestos ${t.from} y ${t.from + 1}` : `puestos ${t.from} a ${t.from + t.n - 1}`;
+    return `<div class="tb-box${t.done ? ' ok' : ''}"><div class="tb-t">${esc(t.label)} · ${puestos}</div>
+      ${t.done ? `<div class="tb-ord">${t.teams.map((x, i) => `<div><b>${t.from + i}°</b> ${esc(x)}</div>`).join('')}</div><button class="btn" data-act="tbreset" data-id="${esc(t.k)}" data-e="${t.c}">Cambiar</button>`
+      : `<div class="tb-q">Empate total: ${t.teams.map(esc).join(', ')}. Se define por tanda de ${tandaDe(t.c)}.</div>
+        ${picked.length ? `<div class="tb-ord">${picked.map((x, i) => `<div><b>${t.from + i}°</b> ${esc(x)}</div>`).join('')}</div>` : ''}
+        <div class="tb-q"><b>¿Quién ${picked.length ? 'quedó ' + (t.from + picked.length) + '°' : 'ganó la tanda'}?</b></div>
+        <div class="seg" role="group">${left.map(x => `<button data-act="tbpick" data-id="${esc(t.k)}" data-e="${esc(x)}" data-c="${t.c}">${esc(x)}</button>`).join('')}</div>
+        ${picked.length ? `<button class="btn" data-act="tbundo" data-id="${esc(t.k)}" style="margin-top:6px">Deshacer</button>` : ''}`}</div>`; };
+  return `${otrosTxt}<div class="sec-h" style="margin-top:14px"><h3>Desempates por tanda</h3></div>${mine.map(box).join('')}`;
+}
+async function saveTb(cid, key, order){
+  for (let i = 0; i < 4; i++) {
+    try {
+      const {data:row, error:e1} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle(); if (e1) throw e1;
+      const st = clone(mustRow(row)), c = st.comps.find(x => x.id === cid); if (!c) return;
+      c.tb = c.tb || {}; if (order) c.tb[key] = order; else delete c.tb[key];
+      const now = new Date().toISOString();
+      const {data:up, error:e2} = await sb.from('tb_state').update({data:st, updated_at:now}).eq('id', 1).eq('updated_at', row.updated_at).select('updated_at');
+      if (e2) throw e2;
+      if (!up || !up.length) continue;
+      delete tbPend[key]; lastUpd = now; setBase(st); toast(order ? 'Desempate guardado: ' + order[0] + ' arriba' : 'Desempate borrado: volvé a cargarlo');
+      return;
+    } catch (e) { break; }
+  }
+  toast('No se pudo guardar. Revisá la conexión y probá de nuevo.'); render();
 }
 function resSet(id, patch){
   const m = S.partidos.find(x => x.id === id); if (!m) return;
   const p = resPend[id] = Object.assign(resPend[id] || {}, patch);
   const cur = {gl:'gl' in p ? p.gl : m.gl, gv:'gv' in p ? p.gv : m.gv, e:p.e || m.e};
   if (('gl' in patch || 'gv' in patch) && cur.e === 'prog' && (((cur.gl || 0) + (cur.gv || 0)) > 0 || (cur.gl != null && cur.gv != null))) p.e = noLive(m.c) ? 'final' : 'jugando';
-  if (['gl', 'gv', 'e', 'pw'].every(k => (k in p ? p[k] : m[k]) === m[k] || (k !== 'e' && (p[k] == null ? null : +p[k]) === (m[k] == null ? null : +m[k])))) delete resPend[id];
+  if (['gl', 'gv', 'e', 'pw', 'pm'].every(k => (k in p ? p[k] : m[k]) === m[k] || (k !== 'e' && (p[k] == null ? null : +p[k]) === (m[k] == null ? null : +m[k])))) delete resPend[id];
 }
 async function saveResult(id){
   const p = resPend[id]; if (!p) return;
@@ -2140,6 +2211,12 @@ document.addEventListener('click', e => {
   else if (a === 'rfil') { resFil = id; saveUI(); render(); }
   else if (a === 'rsc') { const m = S.partidos.find(x => x.id === id); if (!m) return; const k = b.dataset.side === 'l' ? 'gl' : 'gv', p = resPend[id] || {}, cur = (k in p ? p[k] : m[k]) || 0; resSet(id, {[k]:Math.max(0, +cur + Number(b.dataset.d))}); render(); }
   else if (a === 'rst') { resSet(id, {e:b.dataset.e}); render(); }
+  else if (a === 'tbpick') { const k = b.dataset.id, t = tiesList().find(x => x.k === k); if (!t) { render(); return; }
+    const pk = tbPend[k] = (tbPend[k] || []).concat(b.dataset.e);
+    if (pk.length >= t.teams.length - 1) { const order = pk.concat(t.teams.filter(x => !pk.includes(x))); saveTb(b.dataset.c, k, order); }
+    render(); }
+  else if (a === 'tbundo') { const pk = tbPend[b.dataset.id] || []; pk.pop(); render(); }
+  else if (a === 'tbreset') { delete tbPend[b.dataset.id]; saveTb(b.dataset.e, b.dataset.id, null); }
   else if (a === 'rpm') { resSet(id, {pm:b.dataset.e}); render(); }
   else if (a === 'rpw') { const m = S.partidos.find(x => x.id === id), pp = resPend[id] || {}; resSet(id, Object.assign({pw:b.dataset.e}, m && (pp.e || m.e) === 'prog' ? {e:'final'} : {})); render(); }
   else if (a === 'rsave') saveResult(id);
