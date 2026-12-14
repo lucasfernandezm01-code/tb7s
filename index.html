@@ -403,6 +403,9 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 .mine-r.G{background:#2e9d5b}.mine-r.P{background:#c0392b}
 .rs-pw{margin-top:8px;padding:8px;border-radius:10px;background:var(--sea-soft,#e8f4fb);font-size:13px;font-weight:700}
 .rs-pw .seg{margin-top:6px}
+.atr{color:var(--gold-d,#b8860b);font-weight:800}
+.atr-ban{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:#fff4d6;border:1px solid #f5d27a;font-size:13px}
+.atr-box{margin-top:12px;padding:10px;border-radius:12px;background:#fff4d6}.atr-box .seg{margin-top:8px;flex-wrap:wrap}.atr-box .seg button{font-size:12px}
 .te-btn{margin-top:6px;background:none;border:0;padding:4px 0;font-size:12px;font-weight:700;color:var(--muted,#667);text-decoration:underline;cursor:pointer}
 .te-box{margin-top:8px;padding:10px;border-radius:10px;background:var(--sea-soft,#e8f4fb)}
 .te-l{display:block;font-size:12px;font-weight:700;margin-top:6px}.te-l select{display:block;width:100%;margin-top:3px;padding:8px;border-radius:8px;border:1px solid #ccd;font:inherit;font-size:14px}
@@ -426,7 +429,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261212183942';
+const APP_V = '20261214142217';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -725,12 +728,12 @@ function matchCard(m){
   const c = compById(m.c), L = rn(m, 'l'), V = rn(m, 'v');
   const has = m.gl != null && m.gv != null && m.e !== 'prog';
   const ws = has ? winSide(m) : null, wl = ws === 'l', wv = ws === 'v', pen = has && m.gl === m.gv && m.pw;
-  const tag = m.e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : m.e === 'final' ? '<span class="tag fin">Final</span>' : `<span class="tag prog num">${esc(m.h)}</span>`;
+  const tag = m.e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : m.e === 'final' ? '<span class="tag fin">Final</span>' : `<span class="tag prog num">${esc(hora(m))}</span>`;
   const tagc = comp === 'all' && c ? `<span class="tag comp">${esc(c.nombre)}</span>` : '';
   const el = editMode ? 'button' : 'div';
   const mt = myTeams[m.c], isMine = mt && (norm(L.n) === norm(mt) || norm(V.n) === norm(mt));
   return `<${el} class="match${m.e === 'jugando' ? ' live' : ''}${isMine ? ' mine' : ''}" ${editMode ? `data-act="score" data-id="${m.id}"` : ''}>
-    <div class="m-top"><span class="num">${esc(m.h)} · ${esc(m.k)} · ${esc(m.f)}</span><span style="display:flex;gap:4px">${isMine ? '<span class="tag mine-tag">★ Tu equipo</span>' : ''}${tagc}${tag}</span></div>
+    <div class="m-top"><span class="num">${esc(hora(m))}${atrTag(m)} · ${esc(m.k)} · ${esc(m.f)}</span><span style="display:flex;gap:4px">${isMine ? '<span class="tag mine-tag">★ Tu equipo</span>' : ''}${tagc}${tag}</span></div>
     <div class="m-row"><span class="m-team${L.ph ? ' ph' : ''}${wl ? ' win' : ''}">${L.ph ? '' : crest(L.n, m.c)}${esc(L.n)}</span><span class="m-score num${has && wv ? ' lose' : ''}">${has ? m.gl : ''}${pen && wl ? `<small class="pen"> (${m.c === 'rugby' ? (m.pm === 'oro' ? 'p. oro' : 'drops') : m.c === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</span></div>
     <div class="m-row"><span class="m-team${V.ph ? ' ph' : ''}${wv ? ' win' : ''}">${V.ph ? '' : crest(V.n, m.c)}${esc(V.n)}</span><span class="m-score num${has && wl ? ' lose' : ''}">${has ? m.gv : ''}${pen && wv ? `<small class="pen"> (${m.c === 'rugby' ? (m.pm === 'oro' ? 'p. oro' : 'drops') : m.c === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</span></div>
   </${el}>`;
@@ -754,12 +757,12 @@ function miEquipo(cid){
   const opp = x => norm(x.L) === norm(mt) ? x.V : x.L;
   const sc = x => { const home = norm(x.L) === norm(mt); return `${home ? x.m.gl : x.m.gv}-${home ? x.m.gv : x.m.gl}`; };
   const big = live ? `<div class="mine-next live"><span class="tag live"><span class="pulse"></span>Jugando ahora</span><b>vs ${crest(opp(live), cid)}${esc(opp(live))}</b><span class="mine-score num">${live.m.gl != null ? sc(live) : ''}</span><small>${esc(live.m.k)} · ${esc(live.m.f)}</small></div>`
-    : next ? `<div class="mine-next"><span class="mine-lbl">Próximo partido</span><b>vs ${resolveName(cid, opp(next)).ph ? '' : crest(opp(next), cid)}${esc(opp(next))}</b><span class="mine-time num">${esc(next.m.h)}</span><small>${esc(next.m.k)} · ${esc(next.m.f)}</small></div>`
+    : next ? `<div class="mine-next"><span class="mine-lbl">Próximo partido</span><b>vs ${resolveName(cid, opp(next)).ph ? '' : crest(opp(next), cid)}${esc(opp(next))}</b><span class="mine-time num">${esc(hora(next.m))}</span><small>${esc(next.m.k)} · ${esc(next.m.f)}</small></div>`
     : `<div class="mine-next"><span class="mine-lbl">Sin partidos pendientes</span>${played.length ? `<b>Último: vs ${esc(opp(played[played.length - 1]))} ${sc(played[played.length - 1])}</b>` : ''}</div>`;
   /* Todos sus partidos: los que faltan (después del próximo) y los jugados con resultado. */
   const later = ms.filter(x => x.m.e === 'prog' && x !== next);
   const res = x => { const home = norm(x.L) === norm(mt), my = home ? x.m.gl : x.m.gv, ot = home ? x.m.gv : x.m.gl, w = winSide(x.m); return my > ot || (my === ot && w && (w === 'l') === home) ? 'G' : my < ot || (my === ot && w) ? 'P' : 'E'; };
-  const item = (x, done) => `<li><span class="num mine-h">${esc(x.m.h)}</span><span class="mine-vs">vs ${resolveName(cid, opp(x)).ph ? '' : crest(opp(x), cid)}${esc(opp(x))}<small>${esc(x.m.k)} · ${esc(x.m.f)}</small></span>${done ? `<span class="mine-r ${res(x)}">${res(x)} <b class="num">${sc(x)}</b></span>` : ''}</li>`;
+  const item = (x, done) => `<li><span class="num mine-h">${esc(hora(x.m))}</span><span class="mine-vs">vs ${resolveName(cid, opp(x)).ph ? '' : crest(opp(x), cid)}${esc(opp(x))}<small>${esc(x.m.k)} · ${esc(x.m.f)}</small></span>${done ? `<span class="mine-r ${res(x)}">${res(x)} <b class="num">${sc(x)}</b></span>` : ''}</li>`;
   const lists = (later.length ? `<div class="mine-sub">Después</div><ul class="mine-list">${later.map(x => item(x, false)).join('')}</ul>` : '')
     + (played.length ? `<div class="mine-sub">Jugados</div><ul class="mine-list">${played.map(x => item(x, true)).join('')}</ul>` : '');
   return `<div class="mine-card"><div class="mine-head"><span class="mine-team">${crest(mt, cid)}${esc(mt)}</span><button class="link-btn" data-act="mineedit">Cambiar</button></div>
@@ -773,6 +776,18 @@ const reglamento = c => c && c.reglamento ? `<details class="regl"><summary>Regl
 const grpKey = m => m.g ? 'Grupo ' + m.g : 'Playoffs';
 /* Lista con un título por grupo (Grupo A, Grupo B… y Playoffs). */
 const withHeads = (arr, fn) => { let last = null; return arr.map(m => { const k = grpKey(m), h = k !== last ? `<h3 class="grp-h">${esc(k)}</h3>` : ''; last = k; return h + fn(m); }).join(''); };
+/* Atraso por deporte (comp.atraso, en minutos): los partidos que faltan se muestran corridos; los terminados quedan con su hora. */
+const atrasoDe = cid => Math.max(0, Math.round(+((S.comps.find(c => c.id === cid) || {}).atraso) || 0));
+function hora(m){
+  const a = m.e === 'final' ? 0 : atrasoDe(m.c); if (!a || !/^\d{1,2}:\d{2}$/.test(m.h || '')) return m.h || '';
+  const [H, M] = m.h.split(':').map(Number), t = H * 60 + M + a;
+  return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+}
+const atrTag = m => m.e !== 'final' && atrasoDe(m.c) ? `<span class="atr"> (+${atrasoDe(m.c)}')</span>` : '';
+function atrBanner(comp){
+  const cs = S.comps.filter(c => (comp === 'all' || c.id === comp) && atrasoDe(c.id) && S.partidos.some(m => m.c === c.id && m.e !== 'final'));
+  return cs.map(c => `<div class="atr-ban">⏱ <b>${esc(c.nombre)}</b> viene ${atrasoDe(c.id)} min atrasado. Los horarios ya están corregidos.</div>`).join('');
+}
 const byGroup = (a, b) => (a.g ? 0 : 1) - (b.g ? 0 : 1) || (a.g || '').localeCompare(b.g || '') || (a.h || '').localeCompare(b.h || '') || (a.k || '').localeCompare(b.k || '');
 function viewFixture(){
   const ms = S.partidos.filter(m => comp === 'all' || m.c === comp).sort(byGroup);
@@ -784,6 +799,7 @@ function viewFixture(){
   const emptyMsg = {live:'No hay partidos en juego ahora.', next:'No quedan partidos por jugar.', done:'Todavía no terminó ningún partido.'}[sel];
   return `${editMode ? `<div class="toolbar"><button class="btn primary" data-act="newmatch">+ Agregar partido</button><span class="muted" style="align-self:center;font-size:13px">Tocá un partido para cargar el resultado</span></div>` : ''}
     <div class="seg subtabs" role="group" aria-label="Estado de los partidos">${opts.map(([k, l, a]) => `<button data-act="fixsel" data-id="${k}" aria-pressed="${sel === k}">${k === 'live' && a.length ? '<span class="dotlive"></span>' : ''}${l} <span class="cnt num">${a.length}</span></button>`).join('')}</div>
+    ${atrBanner(comp)}
     ${miEquipo(comp)}
     ${ms.length ? (arr.length ? `<section class="stack">${withHeads(arr, matchCard)}</section>` : `<div class="empty">${emptyMsg}</div>`) : '<div class="empty">Todavía no hay partidos cargados para esta competencia.</div>'}
     ${reglamento(compById(comp))}`;
@@ -795,8 +811,8 @@ function teamMatches(c, team){
     const has = m.gl != null && m.gv != null && m.e !== 'prog';
     const res = m.e === 'final' && has ? (my > ot ? ['w','G'] : my < ot ? ['l','P'] : ['d','E']) : null;
     const ph = resolveName(c.id, opp).ph;
-    return `<div class="tm-l">${res ? `<span class="tm-r ${res[0]}">${res[1]}</span>` : m.e === 'jugando' ? '<span class="tm-r live">EN</span>' : `<span class="tm-h num">${esc(m.h)}</span>`}
-      <span class="tm-o">vs ${ph ? '' : crest(opp, c.id)}<span${ph ? ' class="ph"' : ''}>${esc(opp)}</span><small>${esc(m.f)} · ${esc(m.k)}${res || m.e === 'jugando' ? ' · ' + esc(m.h) : ''}</small></span>
+    return `<div class="tm-l">${res ? `<span class="tm-r ${res[0]}">${res[1]}</span>` : m.e === 'jugando' ? '<span class="tm-r live">EN</span>' : `<span class="tm-h num">${esc(hora(m))}</span>`}
+      <span class="tm-o">vs ${ph ? '' : crest(opp, c.id)}<span${ph ? ' class="ph"' : ''}>${esc(opp)}</span><small>${esc(m.f)} · ${esc(m.k)}${res || m.e === 'jugando' ? ' · ' + esc(hora(m)) : ''}</small></span>
       ${has ? `<b class="num">${my}-${ot}</b>` : '<span></span>'}</div>`; };
   const played = ms.filter(x => x.m.e === 'final'), rest = ms.filter(x => x.m.e !== 'final');
   return `<div class="tm">${played.length ? `<div class="tm-t">Jugados</div>${played.map(line).join('')}` : ''}${rest.length ? `<div class="tm-t">Próximos</div>${rest.map(line).join('')}` : ''}${ms.length ? '' : '<div class="muted" style="padding:6px 0">Sin partidos cargados.</div>'}</div>`;
@@ -811,7 +827,7 @@ function viewPlayoffs(c){
   const rondas = RONDAS.filter(r => r[0] !== 'tercero' && ms.some(x => x.f.copa === cp && x.f.ronda === r[0]));
   const box = x => { const m = x.m, L = rn(m, 'l'), V = rn(m, 'v'), has = m.gl != null && m.gv != null && m.e !== 'prog', fin = m.e === 'final' && has;
     const row = (T, g, won) => `<div class="bk-t${won ? ' win' : ''}${fin && !won ? ' lose' : ''}${mine && !T.ph && norm(T.n) === norm(mine) ? ' mine' : ''}"><span class="bk-n">${T.ph ? '' : crest(T.n, c.id)}<span${T.ph ? ' class="ph"' : ''}>${esc(T.ph ? T.n.replace(/\bSF\s?(\d)/i, 'Semi $1').replace(/\b(CF|QF)\s?(\d)/i, 'Cuartos $2') : T.n)}</span></span><b class="num">${has ? g : ''}${won && fin && m.gl === m.gv ? `<small class="pen"> (${c.id === 'rugby' ? (m.pm === 'oro' ? 'p. oro' : 'drops') : c.id === 'hockey' ? 'sh.' : 'pen.'})</small>` : ''}</b></div>`;
-    return `<div class="bk-m${m.e === 'jugando' ? ' live' : ''}"><div class="bk-h"><span>${esc(x.f.label)}${x.f.num ? ' ' + x.f.num : ''}</span><span class="num">${m.e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : esc(m.h) + ' · ' + esc(m.k)}</span></div>${row(L, m.gl, fin && winSide(m) === 'l')}${row(V, m.gv, fin && winSide(m) === 'v')}</div>`; };
+    return `<div class="bk-m${m.e === 'jugando' ? ' live' : ''}"><div class="bk-h"><span>${esc(x.f.label)}${x.f.num ? ' ' + x.f.num : ''}</span><span class="num">${m.e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : esc(hora(m)) + ' · ' + esc(m.k)}</span></div>${row(L, m.gl, fin && winSide(m) === 'l')}${row(V, m.gv, fin && winSide(m) === 'v')}</div>`; };
   const champ = (() => { const f = ms.find(x => x.f.copa === cp && x.f.ronda === 'final'); if (!f || f.m.e !== 'final' || !winSide(f.m)) return null; const w = winSide(f.m) === 'l' ? rn(f.m, 'l') : rn(f.m, 'v'); return w.ph ? null : w.n; })();
   const third = ms.filter(x => x.f.copa === cp && x.f.ronda === 'tercero');
   return `${copas.length > 1 ? `<div class="toolbar" style="flex-wrap:nowrap;overflow-x:auto">${copas.map(k => `<button class="chip" data-act="copasel" data-id="${esc(k)}" aria-pressed="${k === cp}">${esc(k || 'Principal')}</button>`).join('')}</div>` : ''}
@@ -923,7 +939,7 @@ function admRes(){
     const p = resPend[m.id] || {}, gl = 'gl' in p ? p.gl : m.gl, gv = 'gv' in p ? p.gv : m.gv, e = p.e || m.e, pend = Object.keys(p).length > 0;
     const row = (side, name, val) => `<div class="rs-row"><span class="nm">${esc(name)}</span><button data-act="rsc" data-id="${m.id}" data-side="${side}" data-d="-1" aria-label="Restar">−</button><input data-rin="${m.id}|${side}" type="number" inputmode="numeric" min="0" value="${val == null ? '' : val}" placeholder="0" aria-label="Tantos de ${esc(name)}"><button data-act="rsc" data-id="${m.id}" data-side="${side}" data-d="1" aria-label="Sumar">+</button></div>`;
     return `<div class="rs-card${e === 'jugando' ? ' live' : ''}${pend ? ' rs-pend' : ''}" id="rs_${m.id}">
-      <div class="rs-h"><span class="num">${esc(m.h || '')} · ${esc(m.k || '')} · ${esc(m.f || '')}</span>${pend ? '<span style="color:var(--gold-d,#b8860b);font-weight:800">Sin guardar</span>' : e === 'final' ? '<span class="tag fin">Final</span>' : e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : ''}</div>
+      <div class="rs-h"><span class="num">${esc(hora(m))}${atrTag(m)} · ${esc(m.k || '')} · ${esc(m.f || '')}</span>${pend ? '<span style="color:var(--gold-d,#b8860b);font-weight:800">Sin guardar</span>' : e === 'final' ? '<span class="tag fin">Final</span>' : e === 'jugando' ? '<span class="tag live"><span class="pulse"></span>En juego</span>' : ''}</div>
       ${row('l', rn(m, 'l').n, gl)}${row('v', rn(m, 'v').n, gv)}
       ${!m.g ? (teamEdit.has(m.id) ? (() => { const c = compById(m.c), opts = [...new Set((c ? c.grupos : []).flatMap(g => g.equipos))].sort((a, b) => a.localeCompare(b));
         const sel = side => { const cur = rn(m, side), v = cur.ph ? '' : cur.n; return `<label class="te-l">${side === 'l' ? 'Equipo 1' : 'Equipo 2'}<select data-tin="${m.id}|${side}"><option value="">Automático: ${esc((() => { const r = resolveName(m.c, m[side], (parseFase(m.f) || {}).copa); return r.ph ? m[side] : r.n; })())}</option>${opts.map(o => `<option${o === v && m['x' + side] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`; };
@@ -935,11 +951,32 @@ function admRes(){
   };
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${comps.map(c => `<button class="chip" data-act="rcomp" data-id="${c.id}" aria-pressed="${c.id === resComp}">${esc(c.nombre)}</button>`).join('')}</div>
     <div class="seg subtabs" role="group" style="margin-top:10px">${[['ahora', noLive(resComp) ? 'Próximos' : 'En juego y próximos'],['fin','Finalizados'],['todos','Todos']].map(([k, l]) => `<button data-act="rfil" data-id="${k}" aria-pressed="${resFil === k}">${l} <span class="num" style="opacity:.6">${cnt[k]}</span></button>`).join('')}</div>
+    ${(() => { const a = atrasoDe(resComp), c = compById(resComp) || {};
+      return `<div class="atr-box"><div><b>Atraso de ${esc(c.nombre || '')}</b> · <span class="num">${a ? '+' + a + ' min' : 'en horario'}</span></div>
+        <div class="seg" role="group" aria-label="Atraso">${[0, 10, 15, 20, 30, 45, 60].map(v => `<button data-act="atr" data-id="${resComp}" data-e="${v}" aria-pressed="${a === v}">${v ? '+' + v : 'En hora'}</button>`).join('')}</div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button class="btn" data-act="atr" data-id="${resComp}" data-e="${Math.max(0, a - 5)}">−5</button><button class="btn" data-act="atr" data-id="${resComp}" data-e="${a + 5}">+5</button><span class="muted" style="font-size:12px">La gente ve los partidos que faltan corridos ${a || 'X'} min. Los terminados no cambian.</span></div></div>`; })()}
     ${tbBlock()}
     <p class="muted" style="font-size:13px;margin:10px 2px 0">Cargá el resultado y tocá <b>Guardar</b>: se publica al instante para todos. Poné el resultado final: el partido pasa solo a "Final".</p>
     ${ms.length ? withHeads(ms, card) : '<div class="empty" style="margin-top:12px">No hay partidos acá.</div>'}`;
 }
 let tbPend = {}; const teamEdit = new Set();
+async function saveAtraso(cid, min){
+  min = Math.max(0, Math.min(240, Math.round(+min || 0)));
+  for (let i = 0; i < 4; i++) {
+    try {
+      const {data:row, error:e1} = await sb.from('tb_state').select('data,updated_at').eq('id', 1).maybeSingle(); if (e1) throw e1;
+      const st = clone(mustRow(row)), c = st.comps.find(x => x.id === cid); if (!c) return;
+      if (min) c.atraso = min; else delete c.atraso;
+      const now = new Date().toISOString();
+      const {data:up, error:e2} = await sb.from('tb_state').update({data:st, updated_at:now}).eq('id', 1).eq('updated_at', row.updated_at).select('updated_at');
+      if (e2) throw e2;
+      if (!up || !up.length) continue;
+      lastUpd = now; setBase(st); toast(min ? c.nombre + ': atraso de ' + min + ' min publicado' : c.nombre + ': vuelve al horario original');
+      return;
+    } catch (e) { break; }
+  }
+  toast('No se pudo guardar. Revisá la conexión y probá de nuevo.'); render();
+}
 async function saveTeams(id, xl, xv){
   for (let i = 0; i < 4; i++) {
     try {
@@ -2270,6 +2307,7 @@ document.addEventListener('click', e => {
   else if (a === 'rfil') { resFil = id; saveUI(); render(); }
   else if (a === 'rsc') { const m = S.partidos.find(x => x.id === id); if (!m) return; const k = b.dataset.side === 'l' ? 'gl' : 'gv', p = resPend[id] || {}, cur = (k in p ? p[k] : m[k]) || 0; resSet(id, {[k]:Math.max(0, +cur + Number(b.dataset.d))}); render(); }
   else if (a === 'rst') { resSet(id, {e:b.dataset.e}); render(); }
+  else if (a === 'atr') { saveAtraso(id, b.dataset.e); }
   else if (a === 'teopen') { teamEdit.add(id); render(); }
   else if (a === 'teclose') { teamEdit.delete(id); render(); }
   else if (a === 'tesave') { const v = side => { const el = document.querySelector(`[data-tin="${id}|${side}"]`); return el ? el.value.trim() : ''; }; const xl = v('l'), xv = v('v');
