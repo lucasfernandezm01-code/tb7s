@@ -429,7 +429,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261214142217';
+const APP_V = '20261216153622';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -1102,7 +1102,7 @@ function admInsc(){
     <div class="kpis" style="grid-template-columns:repeat(${S.comps.length + 1},1fr)"><div class="kpi pos"><span>Total</span><b class="num">${total}</b></div>${S.comps.map(c => `<div class="kpi"><span>${esc(c.nombre.split(' ')[0])}</span><b class="num">${jug(list.filter(x => x.comp === c.id))}</b></div>`).join('')}</div>
     <div class="kpis" style="grid-template-columns:repeat(2,1fr)">${alojs.map(a => `<div class="kpi"><span>${a.k}</span><b class="num">${a.n}</b><span style="text-transform:none;letter-spacing:0;font-weight:500">${a.eq} ${a.eq === 1 ? 'equipo' : 'equipos'}</span></div>`).join('')}</div>
     ${sinDato ? `<p class="legend" style="margin:0">${sinDato} ${sinDato === 1 ? 'equipo no tiene' : 'equipos no tienen'} cargada la cantidad de jugadores: no suman al total.</p>` : ''}</div>` : '';
-  return `${resumen}<p class="legend" style="margin:0">Tocá el cuadradito de cada club para subir su escudo. Usá el mismo nombre del club en los grupos para que aparezca en fixture y tabla.</p><div class="toolbar"><button class="btn primary" data-act="newinsc">+ Inscribir equipo</button><button class="btn ghost" data-act="csv" data-id="insc">Exportar Excel</button></div>
+  return `${resumen}<p class="legend" style="margin:0">Tocá el cuadradito de cada club para subir su escudo. Usá el mismo nombre del club en los grupos para que aparezca en fixture y tabla.</p><div class="toolbar"><button class="btn primary" data-act="newinsc">+ Inscribir equipo</button><button class="btn ghost" data-act="csv" data-id="insc">Exportar Excel</button><button class="btn ghost" data-act="csv" data-id="contactos">Contactos (Excel)</button></div>
   ${list.length ? S.comps.map(c => { const items = list.filter(x => x.comp === c.id); const cobr = items.reduce((s, x) => s + cobrado(x), 0);
     return `<section class="stack"><h2 class="sec-title">${esc(c.nombre)}<small>${items.length} ${items.length === 1 ? 'equipo' : 'equipos'} · ${jug(items)} personas · ${$$(cobr)}</small></h2>
     ${c.id === 'rugby' || items.some(x => x.aloj && x.aloj !== 'No') ? `<div class="aloj-row">${['Piso 9', 'Comunitario'].map(k => { const it = items.filter(x => x.aloj === k); return `<span><b>${k}</b> <b class="num">${jug(it)}</b> personas · ${it.length} ${it.length === 1 ? 'equipo' : 'equipos'}</span>`; }).join('')}</div>` : ''}
@@ -2247,9 +2247,46 @@ async function exportInscXlsx(){
   const out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
   saveXlsx(out, 'TB7s-equipos.xlsx');
 }
+/* Base de contactos: club, deporte, encargado y WhatsApp (con link). Se arma en el navegador; nada pasa por el repo. */
+function waNum(t){
+  const raw = String(t || '').trim(); let d = raw.replace(/\D/g, ''); if (!d) return '';
+  if (d.startsWith('00')) d = d.slice(2);
+  const intl = raw.startsWith('+') || raw.startsWith('00');
+  if (d.startsWith('54') && (intl || d.length >= 12)) { d = d.slice(2); if (d.startsWith('9')) d = d.slice(1); }
+  else if (intl) return d.length >= 8 ? d : '';          /* otro país: se deja como está */
+  if (d.startsWith('0')) d = d.slice(1);
+  if (d.length === 12) { const m = /^(\d{2,4})15(\d+)$/.exec(d); if (m && (m[1] + m[2]).length === 10) d = m[1] + m[2]; }  /* 11 15 xxxx → 11 xxxx */
+  if (d.length === 10 && d.startsWith('15')) d = '11' + d.slice(2);   /* 15 xxxx-xxxx: celular AMBA */
+  if (d.length === 8) d = '11' + d;   /* sin característica: AMBA */
+  return d.length === 10 ? '549' + d : '';
+}
+async function exportContactosXlsx(){
+  toast('Armando la base de contactos…');
+  try { await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'); } catch (e) { toast('No se pudo armar el Excel. Probá de nuevo.'); return; }
+  const ci = id => { const i = S.comps.findIndex(c => c.id === id); return i < 0 ? 99 : i; };
+  const cname = id => (S.comps.find(c => c.id === id) || {}).nombre || id || '';
+  const rows = A.insc.filter(x => !x.ejemplo).slice().sort((a, b) => ci(a.comp) - ci(b.comp) || (a.club || '').localeCompare(b.club || ''));
+  const phoneRe = /\+?\d[\d\s\-().]{6,}\d/;
+  const data = [['Club / equipo', 'Deporte', 'Encargado', 'WhatsApp', 'Abrir chat']].concat(rows.map(x => {
+    let name = (x.contacto || '').trim(), tel = (x.tel || '').trim();
+    if (!tel) { const m = phoneRe.exec(name); if (m) { tel = m[0].trim(); name = name.replace(m[0], '').replace(/[\s\-–,:|/]+$|^[\s\-–,:|/]+/g, '').trim(); } }
+    const w = waNum(tel);
+    return [x.club || '', cname(x.comp), name, tel, w ? 'https://wa.me/' + w : ''];
+  }));
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  const B = {style:'thin', color:{rgb:'D0D0D0'}}, border = {top:B, bottom:B, left:B, right:B};
+  data.forEach((r, i) => r.forEach((v, c) => { const ref = XLSX.utils.encode_cell({r:i, c}); if (!ws[ref]) ws[ref] = {t:'s', v:''};
+    if (i && c === 4 && v) ws[ref].l = {Target:v};
+    ws[ref].s = i === 0 ? {font:{bold:true, color:{rgb:'FFFFFF'}}, fill:{fgColor:{rgb:'13254F'}}, border} : {font:{bold:c === 0, color:{rgb:c === 4 ? '1F6FB2' : '1A1A1A'}, underline:c === 4 && !!v}, border, alignment:{vertical:'top'}}; }));
+  ws['!cols'] = [28, 16, 26, 18, 30].map(w => ({wch:w})); ws['!autofilter'] = {ref:'A1:E' + data.length};
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Contactos');
+  saveXlsx(XLSX.write(wb, {bookType:'xlsx', type:'array'}), 'TB7s-contactos.xlsx');
+  toast(rows.length + ' equipos en la base');
+}
 async function exportCsv(key){
   if (key === 'conv') return exportConvXlsx();
   if (key === 'insc') return exportInscXlsx();
+  if (key === 'contactos') return exportContactosXlsx();
   const cols = {insc:['club','comp','provincia','contacto','tel','jugadores','aloj','monto','sena','pagado','notas'], fiesta:['fecha','nombre','cantidad','precio','medio','tanda','vendedor'], caja:['fecha','tipo','concepto','monto','medio','notas'], conv:['club','zona','prov','cont','estado','integ','aloj','resp','tel','com']}[key];
   const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
   let rows = A[key].slice();
