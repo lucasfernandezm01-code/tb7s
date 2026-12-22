@@ -342,7 +342,7 @@ tr.tm-row td{padding:0 10px 10px;background:var(--sea-soft);white-space:normal;t
 #hero-bg video,#hero-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,17,40,.55) 0%,rgba(8,17,40,.05) 30%,rgba(8,17,40,.15) 55%,rgba(8,17,40,.85) 100%)}
 body.on-hero{background:#081128}
-.hero{position:relative;z-index:1;overflow:hidden;min-height:calc(100svh - 64px - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:space-between;color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-left,0px)) 26px}
+.hero{position:relative;z-index:1;overflow:hidden;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-left,0px)) 26px}
 .hero-top{display:flex;justify-content:center}
 .hero-top img{width:min(150px,40vw);height:auto;border-radius:50%;box-shadow:0 4px 22px rgba(0,0,0,.45)}
 .hero-bot{min-width:0;display:grid;gap:14px;justify-items:center;text-align:center;max-width:560px;width:100%;margin:0 auto}
@@ -376,7 +376,15 @@ body.on-hero{background:#081128}
 #intro.counting .i-tap{display:none}
 .snd{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;display:grid;place-items:center}
 .snd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.hero-wrap .foot{position:relative;z-index:1;background:transparent;color:rgba(255,255,255,.7)}
+.hero-wrap .foot{position:relative;z-index:1}
+.ini-body{position:relative;z-index:1;background:var(--bg);border-radius:22px 22px 0 0;padding:22px 0 8px}
+.ini-body .stack{margin-bottom:28px}
+.scroll-hint{display:block;margin:4px auto 0;background:none;border:0;color:#fff;opacity:.8;font-size:12px;font-weight:700;letter-spacing:.24em;animation:ipulse 1.8s ease-in-out infinite}
+.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:none}
+.gal img{flex:0 0 78%;max-width:420px;aspect-ratio:4/5;object-fit:cover;border-radius:16px;scroll-snap-align:center;background:var(--line)}
+.ig-card{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--navy);color:#fff;text-decoration:none;font-weight:700}
+.ig-card small{display:block;font-weight:500;opacity:.75}
+.ig-card svg{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--navy);border-top:4px solid var(--gold);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 nav.tabs .in{max-width:560px;margin:0 auto;display:flex}
 nav.tabs button{flex:1;background:none;border:0;padding:8px 2px 9px;display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:600;color:rgba(255,255,255,.62);letter-spacing:.02em}
@@ -472,7 +480,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221222143';
+const APP_V = '20261221222832';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2045,24 +2053,35 @@ function startIntro(d){
 }
 function endIntro(){ const d = $('#intro'); if (!d) return; store.set('tb7s-intro', todayISO()); d.classList.add('go'); setTimeout(() => d.remove(), 600); }
 
+/* Próxima edición: si la fecha cargada ya pasó, la portada muestra esta. */
+const PROX = {fecha:'2027-12-11'};
 function viewInicio(){
-  const ev = S.evento, d = new Date(ev.fecha + 'T00:00:00-03:00');
+  const ev = S.evento, fISO = ev.fecha >= todayISO() ? ev.fecha : PROX.fecha, d = new Date(fISO + 'T00:00:00-03:00');
   const fecha = d.toLocaleDateString('es-AR', {day:'numeric', month:'short', year:'numeric', timeZone:'America/Argentina/Buenos_Aires'}).replace(/\./g, '').replace(/ de /g, ' ').toUpperCase();
-  const live = S.partidos.some(m => m.e === 'jugando') || ev.fecha === todayISO();
-  const ext = (url, cls, t, sub) => url ? `<a class="hero-btn ${cls}" href="${esc(url)}" target="_blank" rel="noopener">${t}<small>${sub}</small></a>` : `<span class="hero-btn ${cls} off">${t}<small>Muy pronto</small></span>`;
+  const live = ev.fixtureOn && (S.partidos.some(m => m.e === 'jugando') || ev.fecha === todayISO());
+  const ext = (url, cls, t, sub, no) => url ? `<a class="hero-btn ${cls}" href="${esc(url)}" target="_blank" rel="noopener">${t}<small>${sub}</small></a>` : `<span class="hero-btn ${cls} off" aria-disabled="true">${t}<small>${no || 'No disponible por ahora'}</small></span>`;
   return `<section class="hero"><div class="hero-top"><img src="fotos/logo_circ.png" alt="Torcuato Beach Seven" width="500" height="500"></div>
     <div class="hero-bot">
       <h1 class="hero-tag">${esc(ev.lema || '#SeguíLasPalmeras')}</h1>
       <div class="hero-date">${esc(fecha)} · ${esc(ev.sede || '')}</div>
       <div class="hero-vids"><button data-act="vid" data-id="dia">${SND.play} Ver el día</button><button data-act="vid" data-id="noche">${SND.play} Ver la fiesta</button></div>
       <div class="hero-btns">
-        ${ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol')}
+        ${ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol', 'Muy pronto')}
         ${ext(ev.tickets, '', 'TICKETS FIESTA', 'A la venta')}
-        <button class="hero-btn" data-act="tab" data-id="fixture">FIXTURE<small>${live ? '<span class="dotlive"></span> En vivo' : 'Partidos y resultados'}</small></button>
+        ${ev.fixtureOn ? `<button class="hero-btn" data-act="tab" data-id="fixture">FIXTURE<small>${live ? '<span class="dotlive"></span> En vivo' : 'Partidos y resultados'}</small></button>` : '<span class="hero-btn off" aria-disabled="true">FIXTURE<small>No disponible por ahora</small></span>'}
       </div>
     </div>
     ${HERO.audio ? `<button class="snd" data-act="snd" aria-label="${heroMuted ? 'Activar sonido' : 'Silenciar'}">${heroMuted ? SND.off : SND.on}</button>` : ''}
   </section>`;
+}
+
+const GAL = ['g1','g2','g3','g4','g5','g6','g7','g8'].map(x => 'fotos/' + x + '.jpg');
+const IG = 'https://www.instagram.com/torcuatobeachseven/';
+function viewInicioBody(){
+  return `${viewMapa()}
+    ${viewAgenda().replace('<h2 class="sec-title">Itinerario<small>', '<h2 class="sec-title">Itinerario 2027<small>A confirmar · ')}
+    <section class="stack"><h2 class="sec-title">Fotos<small>Edición 2026</small></h2><div class="gal">${GAL.map(src => `<img src="${src}" alt="" loading="lazy">`).join('')}</div></section>
+    <section class="stack"><a class="ig-card" href="${IG}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg><span>@torcuatobeachseven<small>Seguinos en Instagram</small></span></a></section>`;
 }
 
 function render(){
@@ -2070,7 +2089,8 @@ function render(){
   if (tab === 'admin' && !isAdmin) tab = 'fixture';
   if (!compById(comp)) comp = S.comps[0].id;
   heroBg(tab === 'inicio'); document.body.classList.toggle('on-hero', tab === 'inicio');
-  if (tab === 'inicio') { app.innerHTML = `<div class="hero-wrap">${viewInicio()}${avisosHtml()}</div>` + navTabs(tabs); return; }
+  if (tab === 'inicio') { app.innerHTML = `<div class="hero-wrap">${viewInicio()}<div class="ini-body"><div class="wrap">${avisosHtml()}${viewInicioBody()}</div>
+    <footer class="foot"><div class="wrap">${me ? `<span>${esc(me.email)}</span>${isAdmin ? '<button class="link-btn" data-act="tab" data-id="admin">Ir al Admin</button>' : ''}<button class="link-btn" data-act="logout">Salir</button>` : '<button class="link-btn" data-act="login">Acceso organización</button>'}</div></footer></div></div>`; return; }
   let v = '';
   if (tab === 'fixture') v = viewFixture(); else if (tab === 'tabla') v = viewTabla(); else if (tab === 'agenda') v = viewAgenda(); else if (tab === 'mapa') v = viewMapa(); else v = viewAdmin();
   const n = pendingCount();
@@ -2300,6 +2320,7 @@ function eventoForm(){
     {k:'sede', label:'Sede', value:ev.sede, half:true},
     {k:'direccion', label:'Dirección', value:ev.direccion, half:true},
     {k:'lema', label:'Frase de la portada', value:ev.lema || '#SeguíLasPalmeras'},
+    {k:'fixtureOn', label:'Botón Fixture habilitado en la portada', type:'toggle', value:!!ev.fixtureOn},
     {k:'inscripciones', label:'Link de inscripciones (vacío = "Muy pronto")', value:ev.inscripciones || '', ph:'https://…'},
     {k:'tickets', label:'Link de tickets de la fiesta (vacío = "Muy pronto")', value:ev.tickets || '', ph:'https://…'}
   ], onSave: v => {
