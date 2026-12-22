@@ -373,7 +373,7 @@ body.on-hero{background:#081128}
 #intro.go{opacity:0;transition:opacity .45s .45s}
 #intro.go .i-tap,#intro.go .i-skip{display:none}
 #intro.counting .i-logo{opacity:.25;transition:opacity .3s}
-#intro.counting .i-tap{display:none}
+#intro.counting .i-tap,#intro.counting .i-skip{display:none}
 .snd{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;display:grid;place-items:center}
 .snd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hero-wrap .foot{position:relative;z-index:1}
@@ -480,7 +480,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221222832';
+const APP_V = '20261221223329';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2078,8 +2078,8 @@ function viewInicio(){
 const GAL = ['g1','g2','g3','g4','g5','g6','g7','g8'].map(x => 'fotos/' + x + '.jpg');
 const IG = 'https://www.instagram.com/torcuatobeachseven/';
 function viewInicioBody(){
-  return `${viewMapa()}
-    ${viewAgenda().replace('<h2 class="sec-title">Itinerario<small>', '<h2 class="sec-title">Itinerario 2027<small>A confirmar · ')}
+  return `<section class="stack"><h2 class="sec-title">Mapa del evento</h2><img class="itin-img" src="mapa.jpg" width="1200" height="1500" alt="Mapa del predio del Torcuato Beach Seven" loading="lazy"></section>
+    <section class="stack"><h2 class="sec-title">Itinerario 2027</h2><img class="itin-img" src="itinerario.jpg" width="1080" height="1350" alt="Itinerario del día" loading="lazy"></section>
     <section class="stack"><h2 class="sec-title">Fotos<small>Edición 2026</small></h2><div class="gal">${GAL.map(src => `<img src="${src}" alt="" loading="lazy">`).join('')}</div></section>
     <section class="stack"><a class="ig-card" href="${IG}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg><span>@torcuatobeachseven<small>Seguinos en Instagram</small></span></a></section>`;
 }
