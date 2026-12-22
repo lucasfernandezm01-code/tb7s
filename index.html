@@ -470,7 +470,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221220756';
+const APP_V = '20261221221249';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -1133,7 +1133,7 @@ function admResumen(){
   <div class="panel-card"><h2 class="sec-title">Accesos al Admin<small>${admins.length} personas</small></h2>
     ${admins.map(x => `<div class="row2"><span>${esc(x)}</span>${me && me.email && x === me.email.toLowerCase() ? '<b class="muted" style="font-weight:600">vos</b>' : ''}</div>`).join('')}
     <button class="btn" data-act="access">Editar accesos</button></div>
-  <div class="toolbar"><button class="btn primary" data-act="evform">Portada: fecha, frase y links</button><button class="btn" data-act="cfg">Ajustes: capacidad y precios</button>${hasEx ? '<button class="btn danger" data-act="clearex" id="clearex">Borrar datos de ejemplo</button>' : ''}${S.ejemplo ? '<button class="btn" data-act="noex">Quitar aviso de fixture de ejemplo</button>' : ''}</div>`;
+  <div class="toolbar"><button class="btn primary" data-act="evform">Portada: fecha, frase y links</button><button class="btn" data-act="calopen">Calibrar conteo de la intro</button><button class="btn" data-act="cfg">Ajustes: capacidad y precios</button>${hasEx ? '<button class="btn danger" data-act="clearex" id="clearex">Borrar datos de ejemplo</button>' : ''}${S.ejemplo ? '<button class="btn" data-act="noex">Quitar aviso de fixture de ejemplo</button>' : ''}</div>`;
 }
 function admInsc(){
   const list = A.insc.slice().sort((a,b) => (a.comp || '').localeCompare(b.comp || '') || (a.club || '').localeCompare(b.club || ''));
@@ -2004,8 +2004,10 @@ const SND = {play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="curren
 /* Intro: logo redondo, "Tocá para entrar", conteo al ritmo del tema y zoom al logo. Sale una vez por día. */
 /* Tiempos en segundos del tema (audio/tema.mp3): cuándo sale cada número y cuándo es el golpe. */
 const INTRO = {siempre:true, beats:[1.0, 1.6, 2.2, 2.8, 3.4], nums:['3','2','3','2','1'], drop:4.0};
+/* Tiempos calibrados desde Admin (se guardan en el evento y se publican). */
+const introCfg = () => { const c = (S.evento || {}).intro; return c && Array.isArray(c.beats) && c.beats.length === 5 && +c.drop ? Object.assign({}, INTRO, c) : INTRO; };
 /* El tema vuelve a empezar desde el golpe (sin repetir el conteo). */
-const heroTrack = () => { if (!heroAudio) { heroAudio = new Audio(HERO.audio); heroAudio.preload = 'auto'; heroAudio.addEventListener('ended', () => { heroAudio.currentTime = INTRO.drop; heroAudio.play().catch(() => {}); const v = $('#hero-bg video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); } }); } return heroAudio; };
+const heroTrack = () => { if (!heroAudio) { heroAudio = new Audio(HERO.audio); heroAudio.preload = 'auto'; heroAudio.addEventListener('ended', () => { heroAudio.currentTime = introCfg().drop; heroAudio.play().catch(() => {}); const v = $('#hero-bg video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); } }); } return heroAudio; };
 let heroAudio = null;
 function showIntro(){
   if (tab !== 'inicio' || (!INTRO.siempre && store.get('tb7s-intro') === todayISO()) || $('#intro')) return;
@@ -2017,10 +2019,20 @@ function showIntro(){
 function startIntro(d){
   store.set('tb7s-intro', todayISO());
   d.classList.add('counting');
-  const cnt = d.querySelector('.i-cnt'), t0 = performance.now();
-  if (HERO.audio) { const au = heroTrack(); heroMuted = false; au.currentTime = 0; au.play().catch(() => { heroMuted = true; }); }
-  INTRO.beats.forEach((b, i) => setTimeout(() => { cnt.innerHTML = `<span>${INTRO.nums[i]}</span>`; }, b * 1000));
-  setTimeout(() => { cnt.innerHTML = ''; d.classList.remove('counting'); d.classList.add('go'); heroBg(true); { const v = $('#hero-bg video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); } } render(); setTimeout(() => d.remove(), 900); }, INTRO.drop * 1000);
+  const cfg = introCfg(), cnt = d.querySelector('.i-cnt');
+  let au = null, t0 = performance.now(), shown = -1, done = false;
+  if (HERO.audio) { au = heroTrack(); heroMuted = false; au.currentTime = 0; au.play().catch(() => { heroMuted = true; au = null; t0 = performance.now(); }); }
+  /* El conteo sigue al reloj del audio (no a un temporizador), así no se corre si el tema tarda en arrancar. */
+  const now = () => au ? au.currentTime : (performance.now() - t0) / 1000;
+  const tick = () => {
+    if (done || !d.isConnected) return;
+    const t = now();
+    let k = -1; cfg.beats.forEach((b, i) => { if (t >= b) k = i; });
+    if (k !== shown) { shown = k; cnt.innerHTML = k >= 0 ? `<span>${cfg.nums[k]}</span>` : ''; }
+    if (t >= cfg.drop) { done = true; cnt.innerHTML = ''; d.classList.remove('counting'); d.classList.add('go'); heroBg(true); { const v = $('#hero-bg video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); } } render(); setTimeout(() => d.remove(), 900); return; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 function endIntro(){ const d = $('#intro'); if (!d) return; store.set('tb7s-intro', todayISO()); d.classList.add('go'); setTimeout(() => d.remove(), 600); }
 
@@ -2068,7 +2080,7 @@ let toastT;
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
 const sheet = $('#sheet'), panel = sheet.querySelector('.panel');
 let formCtx = null, scoreCtx = null;
-function closeSheet(){ sheet.hidden = true; panel.innerHTML = ''; formCtx = null; scoreCtx = null; }
+function closeSheet(){ if (cal) { if (heroAudio) heroAudio.pause(); cal = null; } sheet.hidden = true; panel.innerHTML = ''; formCtx = null; scoreCtx = null; }
 function fieldHtml(f){
   const id = 'f_' + f.k, v = f.value == null ? '' : f.value;
   if (f.type === 'toggle') return `<div class="fld tg"><label for="${id}">${esc(f.label)}</label><input type="checkbox" id="${id}" ${v ? 'checked' : ''}></div>`;
@@ -2245,6 +2257,32 @@ function equipoForm(){
       try { await db.doc('adm/equipo').set({areas}); closeSheet(); toast('Organización guardada'); } catch (e) { toast('No se pudo guardar.'); } }});
   const ta = document.getElementById('f_txt'); if (ta) ta.style.minHeight = '240px';
 }
+/* Calibrar el conteo: suena el tema y Lucas toca en cada número y en el golpe. */
+let cal = null;
+function calOpen(){
+  cal = {taps:[], on:false}; formCtx = null; scoreCtx = null; calDraw(); sheet.hidden = false;
+}
+function calDraw(){
+  const lab = ['3', '2', '3', '2', '1', 'GOLPE'], n = cal.taps.length, c = introCfg();
+  const fmt = a => a.map(x => (+x).toFixed(2)).join(' · ');
+  panel.innerHTML = `<div class="sh-head"><h2>Calibrar conteo de la intro</h2><button class="icon-btn" data-act="calclose" aria-label="Cerrar">×</button></div>
+    <p class="muted" style="margin:0 0 10px;font-size:13px">Tocá <b>Empezar</b>: suena el tema. Tocá el botón grande justo cuando escuchás cada número (3, 2, 3, 2, 1) y una vez más en el <b>golpe</b>.</p>
+    ${cal.on ? `<button class="btn primary" data-act="caltap" style="width:100%;min-height:140px;font-size:44px;font-family:var(--display);font-weight:800">${n < 6 ? lab[n] : '✓'}</button>
+      <p class="muted num" style="text-align:center;font-size:12px;margin:8px 0 0">${n}/6 · ${fmt(cal.taps)}</p>`
+    : n === 6 ? `<div class="panel-card" style="margin:0"><div class="row2"><span>Números</span><b class="num">${fmt(cal.taps.slice(0, 5))}</b></div><div class="row2"><span>Golpe</span><b class="num">${cal.taps[5].toFixed(2)} s</b></div></div>
+      <div class="sh-actions"><button class="btn" data-act="calstart">Repetir</button><button class="btn primary" data-act="calsave">Guardar</button></div>`
+    : `<div class="row2" style="font-size:13px"><span class="muted">Ahora</span><b class="num">${fmt(c.beats)} · golpe ${(+c.drop).toFixed(2)}</b></div>
+      <div class="sh-actions"><button class="btn primary" data-act="calstart">Empezar</button></div>`}`;
+}
+function calStart(){ const au = heroTrack(); au.pause(); au.currentTime = 0; cal.taps = []; cal.on = true; au.play().catch(() => toast('No se pudo reproducir el tema.')); calDraw(); }
+function calTap(){ const au = heroTrack(); if (!cal.on) return; cal.taps.push(Math.max(0, au.currentTime - 0.05)); if (cal.taps.length >= 6) { cal.on = false; au.pause(); } calDraw(); }
+function calSave(){
+  const t = cal.taps; if (t.length !== 6 || t.some((x, i) => i && x <= t[i - 1])) { toast('Los toques tienen que ir en orden. Repetí.'); return; }
+  draft.sec.evento = Object.assign({}, S.evento, {intro:{beats:t.slice(0, 5).map(x => +x.toFixed(2)), drop:+t[5].toFixed(2)}});
+  commit(); cal = null; sheet.hidden = true; panel.innerHTML = ''; toast('Guardado. Tocá Publicar y probalo en Inicio.');
+}
+function calClose(){ if (heroAudio) heroAudio.pause(); cal = null; closeSheet(); }
+
 function eventoForm(){
   const ev = S.evento;
   openForm({title:'Portada y datos del evento', fields:[
@@ -2430,7 +2468,7 @@ document.addEventListener('click', e => {
   if (a === 'vid') { const src = HERO[id]; if (!src) return; const bgv = $('#hero-bg video'); if (bgv) bgv.pause(); if (heroAudio && !heroAudio.paused) { heroAudio.pause(); heroMuted = true; render(); }
     const d = document.createElement('div'); d.id = 'vplayer'; d.innerHTML = `<video src="${src}" controls autoplay playsinline></video><button class="x" data-act="vclose" aria-label="Cerrar">×</button>`; document.body.appendChild(d); return; }
   if (a === 'vclose') { const d = $('#vplayer'); if (d) d.remove(); const bgv = $('#hero-bg video'); if (bgv && tab === 'inicio') bgv.play().catch(() => {}); return; }
-  if (a === 'snd') { heroMuted = !heroMuted; const au = heroTrack(); if (heroMuted) au.pause(); else { if (au.currentTime < INTRO.drop) au.currentTime = INTRO.drop; au.play().catch(() => {}); } render(); return; }
+  if (a === 'snd') { heroMuted = !heroMuted; const au = heroTrack(); if (heroMuted) au.pause(); else { if (au.currentTime < introCfg().drop) au.currentTime = introCfg().drop; au.play().catch(() => {}); } render(); return; }
   if (a === 'iskip') { endIntro(); return; }
   if (a === 'tab') { tab = id; editMode = editMode && tab !== 'admin'; saveUI(); render(); window.scrollTo(0, 0); }
   else if (a === 'comp') { comp = id; fixSel = null; teamSel = null; copaSel = null; saveUI(); render(); }
@@ -2492,6 +2530,11 @@ document.addEventListener('click', e => {
   else if (a === 'editcaja') cajaForm(A.caja.find(x => x.id === id));
   else if (a === 'cfg') cfgForm();
   else if (a === 'evform') eventoForm();
+  else if (a === 'calopen') calOpen();
+  else if (a === 'calstart') calStart();
+  else if (a === 'caltap') calTap();
+  else if (a === 'calsave') calSave();
+  else if (a === 'calclose') calClose();
   else if (a === 'equipo') equipoForm();
   else if (a === 'clearex') arm(b, '¿Borrar todos los de ejemplo?', clearExamples);
   else if (a === 'noex') { draft.sec.ejemplo = false; commit(); toast('Aviso quitado. Publicá para aplicarlo.'); }
