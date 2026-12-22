@@ -377,7 +377,7 @@ body.on-hero{background:#081128}
 .snd{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;display:grid;place-items:center}
 .snd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hero-wrap .foot{position:relative;z-index:1}
-.ini-body{position:relative;z-index:1;background:#0B2545 url(fotos/fondo.jpg) center top/600px repeat;border-top:6px solid var(--gold);padding:26px 0 8px;color:#fff}
+.ini-body{position:relative;z-index:1;background:#0B2545 url(fotos/fondo.jpg?v=20261221225646) center top/600px repeat;border-top:6px solid var(--gold);padding:26px 0 8px;color:#fff}
 .ini-body .sec-title{display:inline-block;justify-self:start;background:var(--gold);color:#0B2545;font-family:"Barlow Condensed","Arial Narrow",var(--display);font-size:26px;font-weight:800;letter-spacing:.02em;line-height:1;padding:8px 14px 6px}
 .ini-body .sec-title small{display:none}
 .ini-body .itin-img,.ini-body .gal img{box-shadow:0 8px 24px rgba(0,0,0,.35)}
@@ -489,7 +489,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221225237';
+const APP_V = '20261221225646';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2008,7 +2008,7 @@ const fmtDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('es-AR', {
 const app = $('#app');
 /* ---------- portada ---------- */
 /* Video de fondo: vive fuera de #app para que no se reinicie con cada actualización (cada 60 s). */
-const HERO = {final:'fotos/final.jpg', audio:'audio/tema.mp3', video:'video/hero.mp4', poster:'fotos/hero.jpg', dia:'video/dia.mp4', noche:'video/noche.mp4'};
+const HERO = {final:'fotos/final.jpg', audio:'audio/tema.mp3', video:'video/hero.mp4?v=20261221225646', poster:'fotos/hero.jpg', dia:'video/dia.mp4', noche:'video/noche.mp4'};
 let heroMuted = true;
 function heroBg(on){
   const bg = $('#hero-bg'); bg.hidden = !on;
