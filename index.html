@@ -513,7 +513,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221234608';
+const APP_V = '20261221234753';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2070,7 +2070,7 @@ function heroBg(on){
 const SND = {play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>', off:'<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>', on:'<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'};
 /* Intro: logo redondo, "Tocá para entrar", conteo al ritmo del tema y zoom al logo. Sale una vez por día. */
 /* Tiempos en segundos del tema (audio/tema.mp3): cuándo sale cada número y cuándo es el golpe. */
-const INTRO = {siempre:true, beats:[1.0, 1.6, 2.2, 2.8, 3.4], nums:['3','2','3','2','1'], drop:4.0};
+const INTRO = {siempre:false, beats:[1.0, 1.6, 2.2, 2.8, 3.4], nums:['3','2','3','2','1'], drop:4.0};
 /* Tiempos calibrados desde Admin (se guardan en el evento y se publican). */
 const introCfg = () => { const c = (S.evento || {}).intro; return c && Array.isArray(c.beats) && c.beats.length === 5 && +c.drop ? Object.assign({}, INTRO, c) : INTRO; };
 /* El tema vuelve a empezar desde el golpe (sin repetir el conteo). */
