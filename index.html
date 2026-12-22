@@ -341,7 +341,8 @@ tr.tm-row td{padding:0 10px 10px;background:var(--sea-soft);white-space:normal;t
 #hero-bg .final.on{opacity:1}
 #hero-bg video,#hero-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,17,40,.55) 0%,rgba(8,17,40,.05) 30%,rgba(8,17,40,.15) 55%,rgba(8,17,40,.85) 100%)}
-body.on-hero{background:#081128}
+body.on-hero,html:has(body.on-hero){background:#0B2545}
+#hero-bg.off{visibility:hidden}
 .hero{position:relative;z-index:1;overflow:hidden;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-left,0px)) 26px}
 .hero-top{display:flex;justify-content:center}
 .hero-top img{width:min(150px,40vw);height:auto;border-radius:50%;box-shadow:0 4px 22px rgba(0,0,0,.45)}
@@ -491,7 +492,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221230459';
+const APP_V = '20261221230830';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2079,7 +2080,7 @@ function viewInicio(){
       <div class="hero-date">${esc(fecha)} · ${esc(ev.sede || '')}</div>
       <div class="hero-vids"><button data-act="vid" data-id="dia">${SND.play} Ver el día</button><button data-act="vid" data-id="noche">${SND.play} Ver la fiesta</button></div>
       <div class="hero-btns">
-        ${ev.inscripciones ? ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol') : ev.preinsc === false ? ext('', 'pri', 'INSCRIPCIONES ' + d.getFullYear(), '', 'Muy pronto') : `<button class="hero-btn pri" data-act="preinsc">PRE-INSCRIPCIÓN ${d.getFullYear()}<small>Dejanos tus datos y te avisamos</small></button>`}
+        ${ev.inscripciones ? ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol') : ev.preinsc === false ? ext('', 'pri', 'INSCRIPCIONES ' + d.getFullYear(), '', 'Muy pronto') : `<button class="hero-btn pri" data-act="preinsc">PRE-INSCRIPCIÓN ${d.getFullYear()}<small>Dejanos tus datos y te contactamos más adelante</small></button>`}
         ${ext(ev.tickets, '', 'TICKETS FIESTA', 'A la venta')}
         ${ev.fixtureOn ? `<button class="hero-btn" data-act="tab" data-id="fixture">FIXTURE<small>${live ? '<span class="dotlive"></span> En vivo' : 'Partidos y resultados'}</small></button>` : '<span class="hero-btn off" aria-disabled="true">FIXTURE<small>No disponible por ahora</small></span>'}
       </div>
@@ -2332,7 +2333,7 @@ const DEP = [['rugby', 'Rugby 7s'], ['hockey', 'Hockey Mixto'], ['futbol', 'Fút
 function preinscOpen(){
   formCtx = null; scoreCtx = null;
   panel.innerHTML = `<div class="sh-head"><h2>Pre-inscripción 2027</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">×</button></div>
-    <p class="muted" style="margin:0 0 10px;font-size:14px">Dejanos tus datos y cuando abramos las inscripciones te contactamos por WhatsApp.</p>
+    <p class="muted" style="margin:0 0 10px;font-size:14px">Dejanos tus datos y te contactamos más adelante.</p>
     <form id="prefrm" novalidate>
       <div class="fld"><label for="pi_n">Nombre y apellido</label><input id="pi_n" autocomplete="name" maxlength="80"></div>
       <div class="fld"><label for="pi_t">WhatsApp</label><input id="pi_t" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="11 1234-5678"></div>
@@ -2567,6 +2568,9 @@ async function exportCsv(key){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = 'tb7s-' + key + '.csv';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+
+/* Cuando el video ya no se ve (bajaste hasta el final), se oculta para que no asome debajo de la página. */
+addEventListener('scroll', () => { const bg = $('#hero-bg'); if (bg) bg.classList.toggle('off', scrollY > innerHeight * 1.2); }, {passive:true});
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
