@@ -336,7 +336,7 @@ tr.tm-row td{padding:0 10px 10px;background:var(--sea-soft);white-space:normal;t
 
 /* bottom nav */
 /* portada */
-#hero-bg{position:absolute;top:0;left:0;right:0;height:100svh;min-height:100vh;z-index:0;background:#081128;overflow:hidden}
+#hero-bg{position:absolute;top:0;left:0;right:0;height:100svh;z-index:0;background:#081128;overflow:hidden}
 #hero-bg .final{opacity:0;transition:opacity 1.2s}
 #hero-bg .final.on{opacity:1}
 #hero-bg video,#hero-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -514,7 +514,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261222144055';
+const APP_V = '20261222144422';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2058,6 +2058,9 @@ const app = $('#app');
 /* Video de fondo: vive fuera de #app para que no se reinicie con cada actualización (cada 60 s). */
 const HERO = {final:'fotos/final.jpg', audio:'audio/tema.mp3', video:'video/hero.mp4?v=20261221234036', poster:'fotos/hero.jpg', dia:'video/dia.mp4', noche:'video/noche.mp4'};
 let heroMuted = true;
+/* El fondo de video mide exactamente lo mismo que la portada (ni más ni menos). */
+function fitHero(){ const h = $('.hero'), bg = $('#hero-bg'); if (h && bg) bg.style.height = h.offsetHeight + 'px'; }
+addEventListener('resize', () => { if (tab === 'inicio') fitHero(); });
 function heroBg(on){
   const bg = $('#hero-bg'); bg.hidden = !on;
   const v = bg.querySelector('video');
@@ -2154,7 +2157,7 @@ function render(){
   if (!compById(comp)) comp = S.comps[0].id;
   heroBg(tab === 'inicio'); document.body.classList.toggle('on-hero', tab === 'inicio'); document.documentElement.classList.toggle('hero-page', tab === 'inicio');
   if (tab === 'inicio') { app.innerHTML = `<div class="hero-wrap">${viewInicio()}<div class="ini-body"><div class="wrap">${avisosHtml()}${viewInicioBody()}</div>
-    <footer class="foot"><div class="wrap">${me ? `<span>${esc(me.email)}</span>${isAdmin ? '<button class="link-btn" data-act="tab" data-id="admin">Ir al Admin</button>' : ''}<button class="link-btn" data-act="logout">Salir</button>` : '<button class="link-btn" data-act="login">Acceso organización</button>'}</div></footer></div></div>`; return; }
+    <footer class="foot"><div class="wrap">${me ? `<span>${esc(me.email)}</span>${isAdmin ? '<button class="link-btn" data-act="tab" data-id="admin">Ir al Admin</button>' : ''}<button class="link-btn" data-act="logout">Salir</button>` : '<button class="link-btn" data-act="login">Acceso organización</button>'}</div></footer></div></div>`; fitHero(); return; }
   let v = '';
   if (tab === 'fixture') v = viewFixture(); else if (tab === 'tabla') v = viewTabla(); else if (tab === 'agenda') v = viewAgenda(); else if (tab === 'mapa') v = viewMapa(); else v = viewAdmin();
   const n = pendingCount();
