@@ -387,7 +387,7 @@ html.hero-page body::before{background:transparent}
 .ci-t td small{display:block;color:var(--muted);font-size:12px}
 .ci-t tr.tot td{border-bottom:0;font-weight:800;font-size:15px}
 .champs{margin-top:12px;display:grid;gap:6px}
-.champ{display:grid;grid-template-columns:28px 92px 1fr;align-items:center;gap:6px;font-size:15px}
+.champ{display:grid;grid-template-columns:28px 112px 1fr;align-items:center;gap:6px;font-size:15px}
 .champ-i{font-size:22px}
 .champ-c{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .champ b{display:flex;align-items:center;gap:6px}
@@ -513,7 +513,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221234036';
+const APP_V = '20261221234608';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -1036,6 +1036,9 @@ function champs(cid){
 function admRes(){
   const comps = S.comps; if (!comps.length) return '<div class="empty">No hay competencias.</div>';
   if (!comps.some(c => c.id === resComp)) resComp = comps[0].id;
+  /* Edición cerrada: solo para ver (campeones, grupos y cruces), sin cargador de resultados. */
+  if (ED === '2026') { const keep = comp; comp = resComp; let v = ''; try { v = viewTabla(); } finally { comp = keep; }
+    return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${comps.map(c => `<button class="chip" data-act="rcomp" data-id="${c.id}" aria-pressed="${c.id === resComp}">${esc(c.nombre)}</button>`).join('')}</div>${champs(resComp)}<div style="margin-top:12px">${v}</div>`; }
   const all = S.partidos.filter(m => m.c === resComp).slice().sort(byGroup);
   const ms = resFil === 'fin' ? all.filter(m => m.e === 'final') : resFil === 'todos' ? all : all.filter(m => m.e !== 'final');
   const cnt = {ahora:all.filter(m => m.e !== 'final').length, fin:all.filter(m => m.e === 'final').length, todos:all.length};
