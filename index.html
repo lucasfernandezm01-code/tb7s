@@ -514,7 +514,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261222000541';
+const APP_V = '20261222143737';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2124,7 +2124,7 @@ function viewInicio(){
       <div class="hero-date">${esc(fecha)} · ${esc(ev.sede || '')}</div>
       <div class="hero-vids"><button data-act="vid" data-id="dia">${SND.play} Ver el día</button><button data-act="vid" data-id="noche">${SND.play} Ver la fiesta</button></div>
       <div class="hero-btns">
-        ${ev.inscripciones ? ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol') : ev.preinsc === false ? ext('', 'pri', 'INSCRIPCIONES ' + d.getFullYear(), '', 'Muy pronto') : `<button class="hero-btn pri" data-act="preinsc">PRE-INSCRIPCIÓN ${d.getFullYear()}<small>Prioridad para inscribirte + beneficios en el evento</small></button>`}
+        ${ev.inscripciones ? ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol') : ev.preinsc === false ? ext('', 'pri', 'INSCRIPCIONES ' + d.getFullYear(), '', 'Muy pronto') : `<button class="hero-btn pri" data-act="preinsc">PRE-INSCRIPCIÓN ${d.getFullYear()}<small>Prioridad para tu lugar y alojamiento + beneficios</small></button>`}
         ${ext(ev.tickets, '', 'TICKETS FIESTA', 'A la venta')}
         ${ev.fixtureOn ? `<button class="hero-btn" data-act="tab" data-id="fixture">FIXTURE<small>${live ? '<span class="dotlive"></span> En vivo' : 'Partidos y resultados'}</small></button>` : '<span class="hero-btn off" aria-disabled="true">FIXTURE<small>No disponible por ahora</small></span>'}
       </div>
@@ -2381,8 +2381,8 @@ const DEP = [['rugby', 'Rugby 7s'], ['hockey', 'Hockey Mixto'], ['futbol', 'Fút
 function preinscOpen(){
   formCtx = null; scoreCtx = null;
   panel.innerHTML = `<div class="sh-head"><h2>Pre-inscripción 2027</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">×</button></div>
-    <div class="pi-ben"><div>✓ <b>Prioridad para inscribirte</b> antes de que se abra al público</div><div>✓ <b>Beneficios exclusivos</b> en el evento</div></div>
-    <p class="muted" style="margin:0 0 10px;font-size:14px">Dejanos tus datos y te contactamos más adelante.</p>
+    <p style="margin:0 0 8px;font-size:14px">Dejanos tus datos y <b>te contactamos más adelante</b>. Al pre-inscribirte tenés:</p>
+    <div class="pi-ben"><div>✓ <b>Prioridad para reservar tu lugar</b> en el torneo, antes de que se abra al público</div><div>✓ <b>Prioridad para reservar alojamiento</b></div><div>✓ <b>Beneficios en el evento</b> si se concreta la inscripción</div></div>
     <form id="prefrm" novalidate>
       <div class="fld"><label for="pi_n">Nombre y apellido</label><input id="pi_n" autocomplete="name" maxlength="80"></div>
       <div class="fld"><label for="pi_t">WhatsApp</label><input id="pi_t" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="11 1234-5678"></div>
