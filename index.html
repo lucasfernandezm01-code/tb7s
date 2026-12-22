@@ -514,7 +514,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261222143737';
+const APP_V = '20261222144055';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2124,7 +2124,7 @@ function viewInicio(){
       <div class="hero-date">${esc(fecha)} · ${esc(ev.sede || '')}</div>
       <div class="hero-vids"><button data-act="vid" data-id="dia">${SND.play} Ver el día</button><button data-act="vid" data-id="noche">${SND.play} Ver la fiesta</button></div>
       <div class="hero-btns">
-        ${ev.inscripciones ? ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol') : ev.preinsc === false ? ext('', 'pri', 'INSCRIPCIONES ' + d.getFullYear(), '', 'Muy pronto') : `<button class="hero-btn pri" data-act="preinsc">PRE-INSCRIPCIÓN ${d.getFullYear()}<small>Prioridad para tu lugar y alojamiento + beneficios</small></button>`}
+        ${ev.inscripciones ? ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol') : ev.preinsc === false ? ext('', 'pri', 'INSCRIPCIONES ' + d.getFullYear(), '', 'Muy pronto') : `<button class="hero-btn pri" data-act="preinsc">PRE-INSCRIPCIÓN ${d.getFullYear()}<small>Prioridad para tu equipo y alojamiento + beneficios</small></button>`}
         ${ext(ev.tickets, '', 'TICKETS FIESTA', 'A la venta')}
         ${ev.fixtureOn ? `<button class="hero-btn" data-act="tab" data-id="fixture">FIXTURE<small>${live ? '<span class="dotlive"></span> En vivo' : 'Partidos y resultados'}</small></button>` : '<span class="hero-btn off" aria-disabled="true">FIXTURE<small>No disponible por ahora</small></span>'}
       </div>
