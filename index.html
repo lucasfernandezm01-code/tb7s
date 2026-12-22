@@ -489,7 +489,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221224059';
+const APP_V = '20261221224846';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2084,12 +2084,14 @@ function viewInicio(){
   </section>`;
 }
 
-const GAL = ['g1','g2','g3','g4','g5','g6','g7','g8'].map(x => 'fotos/' + x + '.jpg');
+const GAL_DIA = ['g1','g2','g3','g5','g6','g8'].map(x => 'fotos/' + x + '.jpg');
+const GAL_NOCHE = Array.from({length:17}, (_, i) => 'fotos/n' + String(i + 1).padStart(2, '0') + '.jpg');
 const IG = 'https://www.instagram.com/torcuatobeachseven/';
 function viewInicioBody(){
   return `<section class="stack"><h2 class="sec-title">Mapa del evento</h2><div class="tbd"><img class="itin-img" src="mapa.jpg" width="1200" height="1500" alt="Mapa del predio del Torcuato Beach Seven (a definir)" loading="lazy"><span>A DEFINIR</span></div></section>
     <section class="stack"><h2 class="sec-title">Itinerario 2027</h2><div class="tbd"><img class="itin-img" src="itinerario.jpg" width="1080" height="1350" alt="Itinerario del día (a definir)" loading="lazy"><span>A DEFINIR</span></div></section>
-    <section class="stack"><h2 class="sec-title">Fotos<small>Edición 2026</small></h2><div class="gal">${GAL.map(src => `<img src="${src}" alt="" loading="lazy">`).join('')}</div></section>
+    <section class="stack"><h2 class="sec-title">Fotos día</h2><div class="gal">${GAL_DIA.map(src => `<img src="${src}" alt="" loading="lazy">`).join('')}</div></section>
+    <section class="stack"><h2 class="sec-title">Fotos noche</h2><div class="gal">${GAL_NOCHE.map(src => `<img src="${src}" alt="" loading="lazy">`).join('')}</div></section>
     <section class="stack"><a class="ig-card" href="${IG}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg><span>@torcuatobeachseven<small>Seguinos en Instagram</small></span></a></section>`;
 }
 
