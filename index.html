@@ -470,7 +470,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221220140';
+const APP_V = '20261221220547';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2005,7 +2005,7 @@ const SND = {play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="curren
 /* Tiempos en segundos del tema (audio/tema.mp3): cuándo sale cada número y cuándo es el golpe. */
 const INTRO = {siempre:true, beats:[1.0, 1.6, 2.2, 2.8, 3.4], nums:['3','2','3','2','1'], drop:4.0};
 /* El tema vuelve a empezar desde el golpe (sin repetir el conteo). */
-const heroTrack = () => { if (!heroAudio) { heroAudio = new Audio(HERO.audio); heroAudio.preload = 'auto'; heroAudio.addEventListener('ended', () => { heroAudio.currentTime = INTRO.drop; heroAudio.play().catch(() => {}); }); } return heroAudio; };
+const heroTrack = () => { if (!heroAudio) { heroAudio = new Audio(HERO.audio); heroAudio.preload = 'auto'; heroAudio.addEventListener('ended', () => { heroAudio.currentTime = INTRO.drop; heroAudio.play().catch(() => {}); const v = $('#hero-bg video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); } }); } return heroAudio; };
 let heroAudio = null;
 function showIntro(){
   if (tab !== 'inicio' || (!INTRO.siempre && store.get('tb7s-intro') === todayISO()) || $('#intro')) return;
@@ -2020,7 +2020,7 @@ function startIntro(d){
   const cnt = d.querySelector('.i-cnt'), t0 = performance.now();
   if (HERO.audio) { const au = heroTrack(); heroMuted = false; au.currentTime = 0; au.play().catch(() => { heroMuted = true; }); }
   INTRO.beats.forEach((b, i) => setTimeout(() => { cnt.innerHTML = `<span>${INTRO.nums[i]}</span>`; }, b * 1000));
-  setTimeout(() => { cnt.innerHTML = ''; d.classList.remove('counting'); d.classList.add('go'); heroBg(true); render(); setTimeout(() => d.remove(), 900); }, INTRO.drop * 1000);
+  setTimeout(() => { cnt.innerHTML = ''; d.classList.remove('counting'); d.classList.add('go'); heroBg(true); { const v = $('#hero-bg video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); } } render(); setTimeout(() => d.remove(), 900); }, INTRO.drop * 1000);
 }
 function endIntro(){ const d = $('#intro'); if (!d) return; store.set('tb7s-intro', todayISO()); d.classList.add('go'); setTimeout(() => d.remove(), 600); }
 
