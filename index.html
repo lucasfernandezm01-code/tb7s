@@ -386,6 +386,8 @@ body.on-hero{background:#081128}
 .tbd span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-12deg);background:var(--gold);color:#0B2545;font-family:"Barlow Condensed","Arial Narrow",var(--display);font-weight:800;font-size:clamp(34px,11vw,56px);letter-spacing:.06em;padding:8px 22px 4px;border:4px solid #0B2545;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap}
 .ini-body .ig-card{background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .ini-body .foot{background:transparent;color:rgba(255,255,255,.7)}
+.ini-body .foot .wrap{padding-block:4px 24px;flex-wrap:wrap}
+.ini-body{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .ini-body .foot .link-btn{color:var(--gold)}
 .ini-body .stack{margin-bottom:28px}
 .scroll-hint{display:block;margin:4px auto 0;background:none;border:0;color:#fff;opacity:.8;font-size:12px;font-weight:700;letter-spacing:.24em;animation:ipulse 1.8s ease-in-out infinite}
@@ -489,7 +491,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221225646';
+const APP_V = '20261221230459';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -975,11 +977,12 @@ const payState = x => x.bonif ? ['ok','Sin cargo'] : x.pagado ? ['ok','Pagado'] 
 const exTag = x => x.ejemplo ? '<span class="ex">ejemplo</span>' : '';
 function viewAdmin(){
   if (!isAdmin) return '<div class="empty">Esta sección es solo para la organización.</div>';
-  const tabs = [['resumen','Resumen'],['res','Resultados'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja'],['avisos','Avisos']];
+  const tabs = [['resumen','Resumen'],['pre','Pre-inscr.'],['res','Resultados'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja'],['avisos','Avisos']];
   let body = '';
   if (dbState === 'off') body = '<div class="empty">No se pudieron cargar los datos. Revisá la conexión y volvé a abrir la sección.</div>';
   else if (adminTab === 'resumen') body = admResumen();
   else if (adminTab === 'res') body = admRes();
+  else if (adminTab === 'pre') body = admPre();
   else if (adminTab === 'insc') body = admInsc();
   else if (adminTab === 'conv') body = admConv();
   else if (adminTab === 'avisos') body = admAvisos();
@@ -2014,9 +2017,10 @@ function heroBg(on){
   const bg = $('#hero-bg'); bg.hidden = !on;
   const v = bg.querySelector('video');
   if (!on) { if (v) v.pause(); if (heroAudio && !heroAudio.paused) { heroAudio.pause(); heroMuted = true; } return; }
-  if (!bg.firstChild) bg.innerHTML = HERO.video
-    ? `<video autoplay muted loop playsinline preload="auto" poster="${HERO.poster}"><source src="${HERO.video}" type="video/mp4"></video>`
+  if (!bg.firstChild) { bg.innerHTML = HERO.video
+    ? `<video autoplay muted playsinline preload="auto" poster="${HERO.poster}"><source src="${HERO.video}" type="video/mp4"></video>`
     : `<img src="${HERO.poster}" alt="">`;
+    const nv = bg.querySelector('video'); if (nv) nv.addEventListener('ended', () => { if (heroAudio) heroAudio.pause(); heroMuted = true; heroEnd(true); if (tab === 'inicio') render(); }); }
   else if (v && !heroEnded) v.play().catch(() => {});
 }
 const SND = {play:'<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></svg>', off:'<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>', on:'<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'};
@@ -2033,7 +2037,7 @@ function heroEnd(on){
   if (on) { if (v) v.pause(); if (!f) { f = document.createElement('img'); f.className = 'final'; f.src = HERO.final; f.alt = ''; bg.appendChild(f); } requestAnimationFrame(() => f.classList.add('on')); }
   else { if (f) f.remove(); if (v) { v.currentTime = 0; v.play().catch(() => {}); } }
 }
-const heroTrack = () => { if (!heroAudio) { heroAudio = new Audio(HERO.audio); heroAudio.preload = 'auto'; heroAudio.addEventListener('ended', () => { heroAudio.currentTime = introCfg().drop; heroMuted = true; heroEnd(true); if (tab === 'inicio') render(); }); } return heroAudio; };
+const heroTrack = () => { if (!heroAudio) { heroAudio = new Audio(HERO.audio); heroAudio.preload = 'auto'; heroAudio.addEventListener('ended', () => { heroMuted = true; heroEnd(true); if (tab === 'inicio') render(); }); } return heroAudio; };
 let heroAudio = null;
 function showIntro(){
   if (tab !== 'inicio' || (!INTRO.siempre && store.get('tb7s-intro') === todayISO()) || $('#intro')) return;
@@ -2047,7 +2051,7 @@ function startIntro(d){
   d.classList.add('counting');
   const cfg = introCfg(), cnt = d.querySelector('.i-cnt');
   let au = null, t0 = performance.now(), shown = -1, done = false;
-  if (HERO.audio) { au = heroTrack(); heroMuted = false; if (heroEnded) heroEnd(false); au.currentTime = 0; au.play().catch(() => { heroMuted = true; au = null; t0 = performance.now(); }); }
+  if (HERO.audio) { au = heroTrack(); heroMuted = false; au.muted = false; if (heroEnded) heroEnd(false); au.currentTime = 0; au.play().catch(() => { heroMuted = true; au = null; t0 = performance.now(); }); }
   /* El conteo sigue al reloj del audio (no a un temporizador), así no se corre si el tema tarda en arrancar. */
   const now = () => au ? au.currentTime : (performance.now() - t0) / 1000;
   const tick = () => {
@@ -2075,12 +2079,12 @@ function viewInicio(){
       <div class="hero-date">${esc(fecha)} · ${esc(ev.sede || '')}</div>
       <div class="hero-vids"><button data-act="vid" data-id="dia">${SND.play} Ver el día</button><button data-act="vid" data-id="noche">${SND.play} Ver la fiesta</button></div>
       <div class="hero-btns">
-        ${ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol', 'Muy pronto')}
+        ${ev.inscripciones ? ext(ev.inscripciones, 'pri', 'INSCRIPCIONES ' + d.getFullYear(), 'Rugby · Hockey · Fútbol') : ev.preinsc === false ? ext('', 'pri', 'INSCRIPCIONES ' + d.getFullYear(), '', 'Muy pronto') : `<button class="hero-btn pri" data-act="preinsc">PRE-INSCRIPCIÓN ${d.getFullYear()}<small>Dejanos tus datos y te avisamos</small></button>`}
         ${ext(ev.tickets, '', 'TICKETS FIESTA', 'A la venta')}
         ${ev.fixtureOn ? `<button class="hero-btn" data-act="tab" data-id="fixture">FIXTURE<small>${live ? '<span class="dotlive"></span> En vivo' : 'Partidos y resultados'}</small></button>` : '<span class="hero-btn off" aria-disabled="true">FIXTURE<small>No disponible por ahora</small></span>'}
       </div>
     </div>
-    ${HERO.audio ? `<button class="snd" data-act="snd" aria-label="${heroMuted ? 'Activar sonido' : 'Silenciar'}">${heroMuted ? SND.off : SND.on}</button>` : ''}
+    ${HERO.audio && !heroEnded ? `<button class="snd" data-act="snd" aria-label="${heroMuted ? 'Activar sonido' : 'Silenciar'}">${heroMuted ? SND.off : SND.on}</button>` : ''}
   </section>`;
 }
 
@@ -2323,6 +2327,69 @@ function calSave(){
 }
 function calClose(){ if (heroAudio) heroAudio.pause(); cal = null; closeSheet(); }
 
+/* ===== Pre-inscripciones (tabla preinsc: cualquiera inserta, solo admins leen) ===== */
+const DEP = [['rugby', 'Rugby 7s'], ['hockey', 'Hockey Mixto'], ['futbol', 'Fútbol Femenino']];
+function preinscOpen(){
+  formCtx = null; scoreCtx = null;
+  panel.innerHTML = `<div class="sh-head"><h2>Pre-inscripción 2027</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">×</button></div>
+    <p class="muted" style="margin:0 0 10px;font-size:14px">Dejanos tus datos y cuando abramos las inscripciones te contactamos por WhatsApp.</p>
+    <form id="prefrm" novalidate>
+      <div class="fld"><label for="pi_n">Nombre y apellido</label><input id="pi_n" autocomplete="name" maxlength="80"></div>
+      <div class="fld"><label for="pi_t">WhatsApp</label><input id="pi_t" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="11 1234-5678"></div>
+      <div class="fld"><label for="pi_d">Deporte</label><select id="pi_d"><option value="">Elegí…</option>${DEP.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="fld" id="pi_cw" hidden><label for="pi_c">Club</label><input id="pi_c" maxlength="80" placeholder="Nombre del club"></div>
+      <input id="pi_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+      <div class="sh-actions"><button type="submit" class="btn primary" id="pi_go">Enviar</button></div>
+    </form>`;
+  sheet.hidden = false;
+  $('#pi_d').addEventListener('change', e => { $('#pi_cw').hidden = e.target.value !== 'rugby'; });
+  $('#prefrm').addEventListener('submit', preinscSend);
+}
+async function preinscSend(e){
+  e.preventDefault();
+  const n = $('#pi_n').value.trim(), t = $('#pi_t').value.trim(), d = $('#pi_d').value, c = $('#pi_c').value.trim();
+  if ($('#pi_hp').value) { closeSheet(); return; }
+  if (n.length < 2) { toast('Poné tu nombre.'); return; }
+  if (t.replace(/\D/g, '').length < 8) { toast('Revisá el número de WhatsApp.'); return; }
+  if (!d) { toast('Elegí el deporte.'); return; }
+  if (d === 'rugby' && c.length < 2) { toast('Poné el club.'); return; }
+  const b = $('#pi_go'); b.disabled = true; b.textContent = 'Enviando…';
+  try {
+    const {error} = await sb.from('preinsc').insert({nombre:n, telefono:t, deporte:d, club:d === 'rugby' ? c : null});
+    if (error) throw error;
+    panel.innerHTML = `<div class="sh-head"><h2>¡Listo!</h2><button class="icon-btn" data-act="close" aria-label="Cerrar">×</button></div>
+      <p style="margin:0 0 14px;font-size:15px">Gracias, ${esc(n.split(' ')[0])}. Cuando abramos las inscripciones te escribimos. 🌴</p>
+      <div class="sh-actions"><button class="btn primary" data-act="close">Cerrar</button></div>`;
+  } catch (err) { b.disabled = false; b.textContent = 'Enviar'; toast('No se pudo enviar. Probá de nuevo en un rato.'); }
+}
+let PRE = {rows:null, loading:false, err:false};
+async function preLoad(){
+  if (PRE.loading) return; PRE.loading = true;
+  try { const {data, error} = await sb.from('preinsc').select('*').order('created_at', {ascending:false}); if (error) throw error; PRE.rows = data || []; PRE.err = false; }
+  catch (e) { PRE.err = true; }
+  PRE.loading = false; if (tab === 'admin' && adminTab === 'pre') render();
+}
+function admPre(){
+  if (PRE.rows === null && !PRE.err) { preLoad(); return '<div class="empty" style="margin-top:12px">Cargando…</div>'; }
+  if (PRE.err) return '<div class="empty" style="margin-top:12px">No se pudieron cargar. Si es la primera vez, falta correr <b>supabase/02_preinsc.sql</b> en Supabase.<br><button class="btn" data-act="prereload" style="margin-top:8px">Reintentar</button></div>';
+  const r = PRE.rows, cnt = k => r.filter(x => x.deporte === k).length, dn = k => (DEP.find(x => x[0] === k) || [k, k])[1];
+  return `<div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-top:12px"><div class="kpi"><span>Total</span><b class="num">${r.length}</b></div>${DEP.map(([k, l]) => `<div class="kpi"><span>${l.split(' ')[0]}</span><b class="num">${cnt(k)}</b></div>`).join('')}</div>
+    <div class="toolbar"><button class="btn primary" data-act="prexls">Bajar Excel</button><button class="btn" data-act="prereload">Actualizar</button></div>
+    ${r.length ? `<div class="stack">${r.map(x => { const w = waNum(x.telefono); return `<div class="panel-card" style="margin:0;padding:10px 12px"><div class="row2"><b>${esc(x.nombre)}</b><span class="muted" style="font-size:12px">${new Date(x.created_at).toLocaleDateString('es-AR', {day:'numeric', month:'short'})}</span></div>
+      <div class="row2" style="font-size:14px"><span>${dn(x.deporte)}${x.club ? ' · ' + esc(x.club) : ''}</span>${w ? `<a class="link" href="https://wa.me/${w}" target="_blank" rel="noopener">${esc(x.telefono)}</a>` : `<span>${esc(x.telefono)}</span>`}</div>
+      <div style="text-align:right"><button class="link-btn" data-act="predel" data-id="${x.id}" style="font-size:12px">Borrar</button></div></div>`; }).join('')}</div>` : '<div class="empty">Todavía no hay pre-inscriptos.</div>'}`;
+}
+async function preXlsx(){
+  try { await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'); } catch (e) { toast('No se pudo armar el Excel.'); return; }
+  const dn = k => (DEP.find(x => x[0] === k) || [k, k])[1];
+  const data = [['Fecha', 'Nombre', 'Deporte', 'Club', 'WhatsApp', 'Abrir chat']].concat((PRE.rows || []).map(x => { const w = waNum(x.telefono); return [new Date(x.created_at).toLocaleDateString('es-AR'), x.nombre, dn(x.deporte), x.club || '', x.telefono, w ? 'https://wa.me/' + w : '']; }));
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  data.forEach((row, i) => row.forEach((v, c) => { const ref = XLSX.utils.encode_cell({r:i, c}); if (!ws[ref]) return; if (i && c === 5 && v) ws[ref].l = {Target:v}; ws[ref].s = i === 0 ? {font:{bold:true, color:{rgb:'FFFFFF'}}, fill:{fgColor:{rgb:'13254F'}}} : {font:{color:{rgb:c === 5 ? '1F6FB2' : '1A1A1A'}, underline:c === 5 && !!v}}; }));
+  ws['!cols'] = [12, 28, 16, 24, 18, 30].map(w => ({wch:w})); ws['!autofilter'] = {ref:'A1:F' + data.length};
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Pre-inscripciones');
+  saveXlsx(XLSX.write(wb, {bookType:'xlsx', type:'array'}), 'TB7s-preinscripciones-2027.xlsx');
+}
+
 function eventoForm(){
   const ev = S.evento;
   openForm({title:'Portada y datos del evento', fields:[
@@ -2332,6 +2399,7 @@ function eventoForm(){
     {k:'direccion', label:'Dirección', value:ev.direccion, half:true},
     {k:'lema', label:'Frase de la portada', value:ev.lema || '#SeguíLasPalmeras'},
     {k:'fixtureOn', label:'Botón Fixture habilitado en la portada', type:'toggle', value:!!ev.fixtureOn},
+    {k:'preinsc', label:'Pre-inscripción abierta (si no hay link de inscripciones)', type:'toggle', value:ev.preinsc !== false},
     {k:'inscripciones', label:'Link de inscripciones (vacío = "Muy pronto")', value:ev.inscripciones || '', ph:'https://…'},
     {k:'tickets', label:'Link de tickets de la fiesta (vacío = "Muy pronto")', value:ev.tickets || '', ph:'https://…'}
   ], onSave: v => {
@@ -2509,7 +2577,7 @@ document.addEventListener('click', e => {
   if (a === 'vid') { const src = HERO[id]; if (!src) return; const bgv = $('#hero-bg video'); if (bgv) bgv.pause(); if (heroAudio && !heroAudio.paused) { heroAudio.pause(); heroMuted = true; render(); }
     const d = document.createElement('div'); d.id = 'vplayer'; d.innerHTML = `<video src="${src}" controls autoplay playsinline></video><button class="x" data-act="vclose" aria-label="Cerrar">×</button>`; document.body.appendChild(d); return; }
   if (a === 'vclose') { const d = $('#vplayer'); if (d) d.remove(); const bgv = $('#hero-bg video'); if (bgv && tab === 'inicio' && !heroEnded) bgv.play().catch(() => {}); return; }
-  if (a === 'snd') { heroMuted = !heroMuted; const au = heroTrack(); if (heroMuted) au.pause(); else { if (heroEnded || au.currentTime < introCfg().drop) { au.currentTime = introCfg().drop; heroEnd(false); } au.play().catch(() => {}); } render(); return; }
+  if (a === 'snd') { if (heroEnded) return; heroMuted = !heroMuted; const au = heroTrack(); au.muted = heroMuted; if (!heroMuted && au.paused) { const v = $('#hero-bg video'); if (v) au.currentTime = Math.min(au.duration || 99, introCfg().drop + v.currentTime); au.play().catch(() => {}); } render(); return; }
   if (a === 'iskip') { endIntro(); return; }
   if (a === 'tab') { tab = id; editMode = editMode && tab !== 'admin'; saveUI(); render(); window.scrollTo(0, 0); }
   else if (a === 'comp') { comp = id; fixSel = null; teamSel = null; copaSel = null; saveUI(); render(); }
@@ -2571,6 +2639,10 @@ document.addEventListener('click', e => {
   else if (a === 'editcaja') cajaForm(A.caja.find(x => x.id === id));
   else if (a === 'cfg') cfgForm();
   else if (a === 'evform') eventoForm();
+  else if (a === 'preinsc') preinscOpen();
+  else if (a === 'prereload') { PRE = {rows:null, loading:false, err:false}; render(); }
+  else if (a === 'prexls') preXlsx();
+  else if (a === 'predel') arm(b, '¿Borrar?', async () => { const {error} = await sb.from('preinsc').delete().eq('id', +id); if (error) toast('No se pudo borrar.'); else { PRE.rows = PRE.rows.filter(x => x.id !== +id); render(); } });
   else if (a === 'calopen') calOpen();
   else if (a === 'calstart') calStart();
   else if (a === 'caltap') calTap();
