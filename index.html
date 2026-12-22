@@ -386,6 +386,11 @@ html.hero-page body::before{background:transparent}
 .ci-t td.m{text-align:right;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .ci-t td small{display:block;color:var(--muted);font-size:12px}
 .ci-t tr.tot td{border-bottom:0;font-weight:800;font-size:15px}
+.champs{margin-top:12px;display:grid;gap:6px}
+.champ{display:grid;grid-template-columns:28px 92px 1fr;align-items:center;gap:6px;font-size:15px}
+.champ-i{font-size:22px}
+.champ-c{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.champ b{display:flex;align-items:center;gap:6px}
 .snd{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;display:grid;place-items:center}
 .snd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hero-wrap .foot{position:relative;z-index:1}
@@ -508,7 +513,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221233137';
+const APP_V = '20261221234036';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -999,7 +1004,7 @@ const payState = x => x.bonif ? ['ok','Sin cargo'] : x.pagado ? ['ok','Pagado'] 
 const exTag = x => x.ejemplo ? '<span class="ex">ejemplo</span>' : '';
 function viewAdmin(){
   if (!isAdmin) return '<div class="empty">Esta sección es solo para la organización.</div>';
-  const tabs = ED === '2026' ? [['cierre','Cierre'],['res','Resultados'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja']]
+  const tabs = ED === '2026' ? [['cierre','Cierre'],['res','Resultados'],['insc','Equipos'],['fiesta','Fiesta']]
     : [['resumen','Resumen'],['pre','Pre-inscr.'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja'],['avisos','Avisos']];
   if (!tabs.some(t => t[0] === adminTab)) adminTab = tabs[0][0];
   let body = '';
@@ -1018,6 +1023,16 @@ function viewAdmin(){
 /* ===== Resultados: se cargan y se publican al toque, partido por partido ===== */
 var resComp = UI.resComp || null, resFil = UI.resFil || 'ahora';
 const resPend = {};
+/* Campeones de cada copa (Oro, Plata, Bronce) según las finales cargadas. */
+function champs(cid){
+  const out = [['Oro', '🥇'], ['Plata', '🥈'], ['Bronce', '🥉']].map(([copa, ic]) => {
+    const m = S.partidos.find(x => x.c === cid && !x.g && (() => { const p = parseFase(x.f); return p && p.ronda === RONDAS[3][0] && norm(p.copa).includes(norm(copa)); })());
+    const w = m && m.e === 'final' ? winSide(m) : null;
+    const t = w ? rn(m, w).n : null;
+    return `<div class="champ"><span class="champ-i">${ic}</span><span class="champ-c">Copa ${copa}</span><b>${t ? crest(t, cid) + esc(t) : '<span class="muted">—</span>'}</b></div>`;
+  });
+  return `<div class="panel-card champs"><h2 class="sec-title">Campeones</h2>${out.join('')}</div>`;
+}
 function admRes(){
   const comps = S.comps; if (!comps.length) return '<div class="empty">No hay competencias.</div>';
   if (!comps.some(c => c.id === resComp)) resComp = comps[0].id;
@@ -1040,7 +1055,8 @@ function admRes(){
   };
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">${comps.map(c => `<button class="chip" data-act="rcomp" data-id="${c.id}" aria-pressed="${c.id === resComp}">${esc(c.nombre)}</button>`).join('')}</div>
     <div class="seg subtabs" role="group" style="margin-top:10px">${[['ahora', noLive(resComp) ? 'Próximos' : 'En juego y próximos'],['fin','Finalizados'],['todos','Todos']].map(([k, l]) => `<button data-act="rfil" data-id="${k}" aria-pressed="${resFil === k}">${l} <span class="num" style="opacity:.6">${cnt[k]}</span></button>`).join('')}</div>
-    ${(() => { const a = atrasoDe(resComp), c = compById(resComp) || {};
+    ${champs(resComp)}
+    ${ED === '2026' ? '' : (() => { const a = atrasoDe(resComp), c = compById(resComp) || {};
       return `<div class="atr-box"><div><b>Atraso de ${esc(c.nombre || '')}</b> · <span class="num">${a ? '+' + a + ' min' : 'en horario'}</span></div>
         <div class="seg" role="group" aria-label="Atraso">${[0, 10, 15, 20, 30, 45, 60].map(v => `<button data-act="atr" data-id="${resComp}" data-e="${v}" aria-pressed="${a === v}">${v ? '+' + v : 'En hora'}</button>`).join('')}</div>
         <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button class="btn" data-act="atr" data-id="${resComp}" data-e="${Math.max(0, a - 5)}">−5</button><button class="btn" data-act="atr" data-id="${resComp}" data-e="${a + 5}">+5</button><span class="muted" style="font-size:12px">La gente ve los partidos que faltan corridos ${a || 'X'} min. Los terminados no cambian.</span></div></div>`; })()}
@@ -2036,7 +2052,7 @@ const fmtDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('es-AR', {
 const app = $('#app');
 /* ---------- portada ---------- */
 /* Video de fondo: vive fuera de #app para que no se reinicie con cada actualización (cada 60 s). */
-const HERO = {final:'fotos/final.jpg', audio:'audio/tema.mp3', video:'video/hero.mp4?v=20261221225646', poster:'fotos/hero.jpg', dia:'video/dia.mp4', noche:'video/noche.mp4'};
+const HERO = {final:'fotos/final.jpg', audio:'audio/tema.mp3', video:'video/hero.mp4?v=20261221234036', poster:'fotos/hero.jpg', dia:'video/dia.mp4', noche:'video/noche.mp4'};
 let heroMuted = true;
 function heroBg(on){
   const bg = $('#hero-bg'); bg.hidden = !on;
@@ -2128,8 +2144,9 @@ function viewInicioBody(){
 }
 
 function render(){
-  const tabs = [['inicio','Inicio'],['fixture','Fixture'],['tabla','Tabla'],['agenda','Agenda'],['mapa','Mapa']].concat(isAdmin ? [['admin','Admin']] : []);
+  const tabs = [['inicio','Inicio'],['fixture','Fixture'],['tabla','Tabla']].concat(isAdmin ? [['admin','Admin']] : []);
   if (tab === 'admin' && !isAdmin) tab = 'fixture';
+  if (tab === 'agenda' || tab === 'mapa') tab = 'inicio';
   if (!compById(comp)) comp = S.comps[0].id;
   heroBg(tab === 'inicio'); document.body.classList.toggle('on-hero', tab === 'inicio'); document.documentElement.classList.toggle('hero-page', tab === 'inicio');
   if (tab === 'inicio') { app.innerHTML = `<div class="hero-wrap">${viewInicio()}<div class="ini-body"><div class="wrap">${avisosHtml()}${viewInicioBody()}</div>
