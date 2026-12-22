@@ -470,7 +470,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221221249';
+const APP_V = '20261221221907';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2007,8 +2007,8 @@ const INTRO = {siempre:true, beats:[1.0, 1.6, 2.2, 2.8, 3.4], nums:['3','2','3',
 /* Tiempos calibrados desde Admin (se guardan en el evento y se publican). */
 const introCfg = () => { const c = (S.evento || {}).intro; return c && Array.isArray(c.beats) && c.beats.length === 5 && +c.drop ? Object.assign({}, INTRO, c) : INTRO; };
 /* El tema vuelve a empezar desde el golpe (sin repetir el conteo). */
-const heroTrack = () => { if (!heroAudio) { heroAudio = new Audio(HERO.audio); heroAudio.preload = 'auto'; heroAudio.addEventListener('ended', () => { heroAudio.currentTime = introCfg().drop; heroAudio.play().catch(() => {}); const v = $('#hero-bg video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); } }); } return heroAudio; };
-let heroAudio = null;
+const heroTrack = () => { if (!heroAudio) { heroAudio = new Audio(HERO.audio); heroAudio.preload = 'auto'; heroAudio.addEventListener('ended', () => { heroAudio.currentTime = introCfg().drop; if (!heroLoop) { heroMuted = true; if (tab === 'inicio') render(); return; } heroAudio.play().catch(() => {}); const v = $('#hero-bg video'); if (v) { v.currentTime = 0; v.play().catch(() => {}); } }); } return heroAudio; };
+let heroAudio = null, heroLoop = false;
 function showIntro(){
   if (tab !== 'inicio' || (!INTRO.siempre && store.get('tb7s-intro') === todayISO()) || $('#intro')) return;
   const d = document.createElement('div'); d.id = 'intro';
@@ -2021,7 +2021,7 @@ function startIntro(d){
   d.classList.add('counting');
   const cfg = introCfg(), cnt = d.querySelector('.i-cnt');
   let au = null, t0 = performance.now(), shown = -1, done = false;
-  if (HERO.audio) { au = heroTrack(); heroMuted = false; au.currentTime = 0; au.play().catch(() => { heroMuted = true; au = null; t0 = performance.now(); }); }
+  if (HERO.audio) { au = heroTrack(); heroMuted = false; heroLoop = false; au.currentTime = 0; au.play().catch(() => { heroMuted = true; au = null; t0 = performance.now(); }); }
   /* El conteo sigue al reloj del audio (no a un temporizador), así no se corre si el tema tarda en arrancar. */
   const now = () => au ? au.currentTime : (performance.now() - t0) / 1000;
   const tick = () => {
@@ -2468,7 +2468,7 @@ document.addEventListener('click', e => {
   if (a === 'vid') { const src = HERO[id]; if (!src) return; const bgv = $('#hero-bg video'); if (bgv) bgv.pause(); if (heroAudio && !heroAudio.paused) { heroAudio.pause(); heroMuted = true; render(); }
     const d = document.createElement('div'); d.id = 'vplayer'; d.innerHTML = `<video src="${src}" controls autoplay playsinline></video><button class="x" data-act="vclose" aria-label="Cerrar">×</button>`; document.body.appendChild(d); return; }
   if (a === 'vclose') { const d = $('#vplayer'); if (d) d.remove(); const bgv = $('#hero-bg video'); if (bgv && tab === 'inicio') bgv.play().catch(() => {}); return; }
-  if (a === 'snd') { heroMuted = !heroMuted; const au = heroTrack(); if (heroMuted) au.pause(); else { if (au.currentTime < introCfg().drop) au.currentTime = introCfg().drop; au.play().catch(() => {}); } render(); return; }
+  if (a === 'snd') { heroMuted = !heroMuted; const au = heroTrack(); if (heroMuted) au.pause(); else { heroLoop = true; if (au.currentTime < introCfg().drop) au.currentTime = introCfg().drop; au.play().catch(() => {}); } render(); return; }
   if (a === 'iskip') { endIntro(); return; }
   if (a === 'tab') { tab = id; editMode = editMode && tab !== 'admin'; saveUI(); render(); window.scrollTo(0, 0); }
   else if (a === 'comp') { comp = id; fixSel = null; teamSel = null; copaSel = null; saveUI(); render(); }
