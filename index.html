@@ -56,7 +56,7 @@ button{cursor:pointer}
 @keyframes hypeglow{from{transform:translateX(0)}to{transform:translateX(240%)}}
 @media (prefers-reduced-motion:reduce){.hype::before{animation:none;left:-5%}}
 .brandrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.logo{width:min(96px,26vw);height:auto;border-radius:50%;filter:drop-shadow(0 0 14px rgba(28,169,201,.35));display:block;max-width:100%}
+.logo{width:min(96px,26vw);height:auto;border-radius:50%;box-shadow:0 0 16px rgba(28,169,201,.35);display:block;max-width:100%}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .side{display:grid;justify-items:end;gap:6px;text-align:right}
 .eyebrow{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.72);font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -342,7 +342,7 @@ tr.tm-row td{padding:0 10px 10px;background:var(--sea-soft);white-space:normal;t
 body.on-hero{background:#081128}
 .hero{position:relative;z-index:1;overflow:hidden;min-height:calc(100svh - 64px - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:space-between;color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-left,0px)) 26px}
 .hero-top{display:flex;justify-content:center}
-.hero-top img{width:min(150px,40vw);height:auto;border-radius:50%;filter:drop-shadow(0 4px 18px rgba(0,0,0,.45))}
+.hero-top img{width:min(150px,40vw);height:auto;border-radius:50%;box-shadow:0 4px 22px rgba(0,0,0,.45)}
 .hero-bot{min-width:0;display:grid;gap:14px;justify-items:center;text-align:center;max-width:560px;width:100%;margin:0 auto}
 .hero-tag{font-family:"Barlow Condensed","Arial Narrow",var(--display);font-style:italic;font-weight:800;font-size:clamp(28px,8.5vw,58px);line-height:1;margin:0;white-space:nowrap;text-shadow:0 3px 18px rgba(0,0,0,.5)}
 .hero-date{font-weight:600;font-size:clamp(11px,3.6vw,15px);letter-spacing:.24em;text-transform:uppercase;text-shadow:0 2px 10px rgba(0,0,0,.6)}
@@ -360,7 +360,7 @@ body.on-hero{background:#081128}
 #vplayer .x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:28px;line-height:1}
 /* intro */
 #intro{position:fixed;inset:0;z-index:40;background:#0B2545 url(fotos/textura.jpg) center/cover;display:grid;place-items:center;overflow:hidden;color:#fff;transition:opacity .5s}
-#intro .i-logo{width:min(62vw,300px);aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 0 28px rgba(28,169,201,.45));transition:transform .9s cubic-bezier(.7,0,.84,0)}
+#intro .i-logo{width:min(62vw,300px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 36px rgba(28,169,201,.45);transition:transform .9s cubic-bezier(.7,0,.84,0)}
 #intro .i-cnt{position:absolute;inset:0;display:grid;place-items:center;font-family:"Barlow Condensed","Arial Narrow",var(--display);font-weight:800;font-style:italic;font-size:min(46vw,260px);color:var(--gold);text-shadow:0 6px 30px rgba(0,0,0,.5);pointer-events:none}
 #intro .i-cnt span{animation:ipop .45s ease-out both}
 @keyframes ipop{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}
@@ -470,7 +470,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221220547';
+const APP_V = '20261221220756';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -755,7 +755,7 @@ function header(){
   const fecha = d.toLocaleDateString('es-AR', {weekday:'short', day:'numeric', month:'short', timeZone:'America/Argentina/Buenos_Aires'});
   const upd = ev.actualizado ? 'Actualizado ' + new Date(ev.actualizado).toLocaleString('es-AR', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
   return `<header class="band"><div class="wrap">
-    <div class="brandrow"><img class="logo" src="fotos/logo_circ.png" alt="Torcuato Beach Seven" width="600" height="600"><h1 class="sr">Torcuato Beach Seven</h1>
+    <div class="brandrow"><img class="logo" src="fotos/logo_circ.png" alt="Torcuato Beach Seven" width="500" height="500"><h1 class="sr">Torcuato Beach Seven</h1>
       <div class="side"><span class="count">${cd}</span></div></div>
     <div class="meta-row"><div class="eyebrow"><span>${esc(ev.edicion)}</span><span class="dot"></span><span>${esc(fecha)}</span><span class="dot"></span><span>${esc(ev.sede)}</span></div>${isAdmin && tab !== 'admin' ? `<button class="edit-toggle" data-act="edit" aria-pressed="${editMode}">${editMode ? 'Editando' : 'Editar'}</button>` : `<span class="upd">${esc(upd)}</span>`}</div>
   </div></header><div class="hype" aria-hidden="true"><div class="wrap"><svg viewBox="0 0 600 64"><text x="300" y="54" text-anchor="middle" textLength="596" lengthAdjust="spacingAndGlyphs">TORCUATO BEACH SEVEN</text></svg></div></div><div class="stripe"></div>
@@ -2029,7 +2029,7 @@ function viewInicio(){
   const fecha = d.toLocaleDateString('es-AR', {day:'numeric', month:'short', year:'numeric', timeZone:'America/Argentina/Buenos_Aires'}).replace(/\./g, '').replace(/ de /g, ' ').toUpperCase();
   const live = S.partidos.some(m => m.e === 'jugando') || ev.fecha === todayISO();
   const ext = (url, cls, t, sub) => url ? `<a class="hero-btn ${cls}" href="${esc(url)}" target="_blank" rel="noopener">${t}<small>${sub}</small></a>` : `<span class="hero-btn ${cls} off">${t}<small>Muy pronto</small></span>`;
-  return `<section class="hero"><div class="hero-top"><img src="fotos/logo_circ.png" alt="Torcuato Beach Seven" width="600" height="600"></div>
+  return `<section class="hero"><div class="hero-top"><img src="fotos/logo_circ.png" alt="Torcuato Beach Seven" width="500" height="500"></div>
     <div class="hero-bot">
       <h1 class="hero-tag">${esc(ev.lema || '#SeguíLasPalmeras')}</h1>
       <div class="hero-date">${esc(fecha)} · ${esc(ev.sede || '')}</div>
