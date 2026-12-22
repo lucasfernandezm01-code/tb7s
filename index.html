@@ -489,7 +489,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221224846';
+const APP_V = '20261221224955';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -2084,7 +2084,7 @@ function viewInicio(){
   </section>`;
 }
 
-const GAL_DIA = ['g1','g2','g3','g5','g6','g8'].map(x => 'fotos/' + x + '.jpg');
+const GAL_DIA = Array.from({length:11}, (_, i) => 'fotos/d' + String(i + 1).padStart(2, '0') + '.jpg');
 const GAL_NOCHE = Array.from({length:17}, (_, i) => 'fotos/n' + String(i + 1).padStart(2, '0') + '.jpg');
 const IG = 'https://www.instagram.com/torcuatobeachseven/';
 function viewInicioBody(){
