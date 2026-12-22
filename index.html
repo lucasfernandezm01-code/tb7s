@@ -390,7 +390,7 @@ body.on-hero{background:#081128}
 .ini-body .stack{margin-bottom:28px}
 .scroll-hint{display:block;margin:4px auto 0;background:none;border:0;color:#fff;opacity:.8;font-size:12px;font-weight:700;letter-spacing:.24em;animation:ipulse 1.8s ease-in-out infinite}
 .gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:none}
-.gal img{flex:0 0 78%;max-width:420px;aspect-ratio:4/5;object-fit:cover;border-radius:16px;scroll-snap-align:center;background:var(--line)}
+.gal img{flex:0 0 auto;height:min(54vw,330px);width:auto;max-width:none;border-radius:14px;scroll-snap-align:center;background:rgba(255,255,255,.08)}
 .ig-card{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--navy);color:#fff;text-decoration:none;font-weight:700}
 .ig-card small{display:block;font-weight:500;opacity:.75}
 .ig-card svg{width:30px;height:30px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
@@ -489,7 +489,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221224955';
+const APP_V = '20261221225237';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
