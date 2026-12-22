@@ -377,6 +377,15 @@ html.hero-page body::before{background:transparent}
 #intro.go .i-tap,#intro.go .i-skip{display:none}
 #intro.counting .i-logo{opacity:.25;transition:opacity .3s}
 #intro.counting .i-tap,#intro.counting .i-skip{display:none}
+.edsel{display:flex;gap:6px;margin:12px 0 2px}
+.edsel button{flex:1;border:2px solid var(--line);background:var(--card,#fff);border-radius:12px;padding:8px;font-family:var(--display);font-weight:800;font-size:18px;color:var(--ink)}
+.edsel button small{font-family:inherit;font-weight:600;font-size:11px;opacity:.6}
+.edsel button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--gold)}
+.ci-t{width:100%;border-collapse:collapse;font-size:14px}
+.ci-t td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.ci-t td.m{text-align:right;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ci-t td small{display:block;color:var(--muted);font-size:12px}
+.ci-t tr.tot td{border-bottom:0;font-weight:800;font-size:15px}
 .snd{position:absolute;left:max(14px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;display:grid;place-items:center}
 .snd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .hero-wrap .foot{position:relative;z-index:1}
@@ -499,7 +508,7 @@ tr.trow.flash td{animation:tflash 1.6s ease-out}
 <script>
 (function(){
 "use strict";
-const APP_V = '20261221232411';
+const APP_V = '20261221233137';
 async function checkVersion(){
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
@@ -571,7 +580,7 @@ let comp = UI.comp || 'all';
 let adminTab = UI.adminTab || 'resumen';
 let myTeams = store.get('tb7s-mine') || {}, mineEdit = false, tablaSel = 'grupos', copaSel = null;
 let editMode = false, isAdmin = false, mapSel = null, placing = false, fixSel = null, teamSel = null;
-const saveUI = () => store.set('tb7s-ui', {tab, comp, adminTab, resComp, resFil});
+const saveUI = () => store.set('tb7s-ui', {tab, comp, adminTab, resComp, resFil, ed:ED});
 
 /* ---------- standings ---------- */
 const compById = id => S.comps.find(c => c.id === id);
@@ -966,7 +975,12 @@ function viewMapa(){
 /* ---------- admin data (db, editors only) ---------- */
 let db = null, dbState = 'idle';
 const A = {prev:{p1:0, p2:0, p3:0, p4:0, free:0}, insc:[], fiesta:[], caja:[], conv:[], equipo:[], cfg:{capacidad:0, precioEntrada:0, precioInsc:0}};
-const COL = {insc:'adm/v1/insc', fiesta:'adm/v1/fiesta', caja:'adm/v1/caja', conv:'adm/v1/conv'};
+/* Ediciones del Admin: 2026 queda guardada (adm/v1/…), 2027 arranca de cero (adm/v27/…). */
+var ED = (store.get('tb7s-ui') || {}).ed === '2026' ? '2026' : '2027';
+const COL = {};
+const edKey = k => ED === '2026' ? k : k + '27';
+function setCols(){ const v = ED === '2026' ? 'v1' : 'v27'; ['insc','fiesta','caja','conv'].forEach(k => COL[k] = 'adm/' + v + '/' + k); }
+setCols();
 const CATS_OUT = ['Producción','Seguridad','Sonido y escenario','Premios','Arbitraje','Comida y bebida','Alojamiento','Comunicación','Otros egresos'];
 const CATS_IN = ['Sponsors','Buffet','Merchandising','Donaciones','Otros ingresos'];
 const MEDIOS = ['Transferencia','Efectivo','Mercado Pago'];
@@ -985,18 +999,21 @@ const payState = x => x.bonif ? ['ok','Sin cargo'] : x.pagado ? ['ok','Pagado'] 
 const exTag = x => x.ejemplo ? '<span class="ex">ejemplo</span>' : '';
 function viewAdmin(){
   if (!isAdmin) return '<div class="empty">Esta sección es solo para la organización.</div>';
-  const tabs = [['resumen','Resumen'],['pre','Pre-inscr.'],['res','Resultados'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja'],['avisos','Avisos']];
+  const tabs = ED === '2026' ? [['cierre','Cierre'],['res','Resultados'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja']]
+    : [['resumen','Resumen'],['pre','Pre-inscr.'],['insc','Equipos'],['conv','Convocatoria'],['fiesta','Fiesta'],['caja','Caja'],['avisos','Avisos']];
+  if (!tabs.some(t => t[0] === adminTab)) adminTab = tabs[0][0];
   let body = '';
   if (dbState === 'off') body = '<div class="empty">No se pudieron cargar los datos. Revisá la conexión y volvé a abrir la sección.</div>';
   else if (adminTab === 'resumen') body = admResumen();
   else if (adminTab === 'res') body = admRes();
   else if (adminTab === 'pre') body = admPre();
+  else if (adminTab === 'cierre') body = admCierre();
   else if (adminTab === 'insc') body = admInsc();
   else if (adminTab === 'conv') body = admConv();
   else if (adminTab === 'avisos') body = admAvisos();
   else if (adminTab === 'fiesta') body = admFiesta();
   else body = admCaja();
-  return `<div class="tabs2" role="group">${tabs.map(([k, l]) => `<button data-act="atab" data-id="${k}" aria-pressed="${adminTab === k}">${l}</button>`).join('')}</div>${body}`;
+  return `<div class="edsel" role="group" aria-label="Edición">${['2027','2026'].map(e => `<button data-act="ed" data-id="${e}" aria-pressed="${ED === e}">${e}${e === '2026' ? ' <small>cerrada</small>' : ''}</button>`).join('')}</div><div class="tabs2" role="group">${tabs.map(([k, l]) => `<button data-act="atab" data-id="${k}" aria-pressed="${adminTab === k}">${l}</button>`).join('')}</div>${body}`;
 }
 /* ===== Resultados: se cargan y se publican al toque, partido por partido ===== */
 var resComp = UI.resComp || null, resFil = UI.resFil || 'ahora';
@@ -2002,7 +2019,7 @@ function admFiesta(){
 }
 async function savePrev(k, n){
   n = Math.max(0, Math.round(+n || 0)); A.prev = Object.assign({}, A.prev, {[k]:n});
-  try { const {error} = await sb.from('adm_docs').upsert({col:'adm', id:'preventas', data:A.prev, updated_at:new Date().toISOString()}); if (error) throw error; render(); }
+  try { const {error} = await sb.from('adm_docs').upsert({col:'adm', id:edKey('preventas'), data:A.prev, updated_at:new Date().toISOString()}); if (error) throw error; render(); }
   catch (e) { toast('No se pudo guardar. Revisá la conexión.'); }
 }
 function admCaja(){
@@ -2309,7 +2326,7 @@ function cajaForm(x, tipo){
 function equipoForm(){
   openForm({title:'Organización', fields:[{k:'txt', label:'Una línea por área: Área | Responsable | Tareas', type:'textarea', value:A.equipo.map(a => [a.area, a.resp, a.tareas].join(' | ')).join('\n')}],
     onSave: async v => { const areas = v.txt.split('\n').map(l => l.split('|').map(s => s.trim())).filter(p => p[0]).map(p => ({area:p[0], resp:p[1] || '', tareas:p[2] || ''}));
-      try { await db.doc('adm/equipo').set({areas}); closeSheet(); toast('Organización guardada'); } catch (e) { toast('No se pudo guardar.'); } }});
+      try { await db.doc('adm/' + edKey('equipo')).set({areas}); closeSheet(); toast('Organización guardada'); } catch (e) { toast('No se pudo guardar.'); } }});
   const ta = document.getElementById('f_txt'); if (ta) ta.style.minHeight = '240px';
 }
 /* Calibrar el conteo: suena el tema y Lucas toca en cada número y en el golpe. */
@@ -2401,6 +2418,34 @@ async function preXlsx(){
   saveXlsx(XLSX.write(wb, {bookType:'xlsx', type:'array'}), 'TB7s-preinscripciones-2027.xlsx');
 }
 
+/* ===== Cierre 2026: números finales (se guardan solo en la base, adm/cierre2026) ===== */
+const ciParse = t => (t || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(p => p[0]).map(([c, m, n]) => ({c, m:Math.round(+String(m || '0').replace(/[^\d-]/g, '')) || 0, n:n || ''}));
+const ciText = arr => (arr || []).map(x => [x.c, x.m, x.n].filter((v, i) => i < 2 || v).join(' | ')).join('\n');
+function admCierre(){
+  const c = A.cierre, sum = a => (a || []).reduce((s, x) => s + (+x.m || 0), 0);
+  if (!c) return `<div class="empty" style="margin-top:12px">Todavía no cargaste los números finales de 2026.<br><button class="btn primary" data-act="cierreform" style="margin-top:10px">Cargar cierre</button></div>`;
+  const ti = sum(c.ingresos), tg = sum(c.gastos), r = ti - tg;
+  const tbl = (a, tot, lab) => `<table class="ci-t">${a.map(x => `<tr><td>${esc(x.c)}${x.n ? `<small>${esc(x.n)}</small>` : ''}</td><td class="m">${$$(x.m)}</td></tr>`).join('')}<tr class="tot"><td>${lab}</td><td class="m">${$$(tot)}</td></tr></table>`;
+  return `<div class="kpis" style="margin-top:12px;grid-template-columns:1fr"><div class="kpi pos"><span>Ingresos</span><b class="num">${$$(ti)}</b></div><div class="kpi neg"><span>Gastos</span><b class="num">${$$(tg)}</b></div><div class="kpi${r >= 0 ? ' pos' : ' neg'}"><span>Recaudación</span><b class="num">${$$(r)}</b></div></div>
+    <div class="panel-card"><h2 class="sec-title">Ingresos</h2>${tbl(c.ingresos || [], ti, 'Total ingresos')}</div>
+    <div class="panel-card"><h2 class="sec-title">Gastos</h2>${tbl(c.gastos || [], tg, 'Gastos total')}</div>
+    <div class="panel-card" style="background:var(--gold-soft)"><div class="row2" style="font-size:17px"><b>Recaudación 2026</b><b class="num">${$$(r)}</b></div></div>
+    <div class="toolbar"><button class="btn" data-act="cierreform">Editar cierre</button></div>`;
+}
+function cierreForm(){
+  const c = A.cierre || {};
+  openForm({title:'Cierre 2026', saveLabel:'Guardar cierre', fields:[
+    {k:'ing', label:'Ingresos (una línea por concepto: Concepto | Monto | Nota)', type:'textarea', value:ciText(c.ingresos), ph:'Inscripciones | 43222500 | 750.000 efectivo'},
+    {k:'gas', label:'Gastos (una línea por concepto: Concepto | Monto | Nota)', type:'textarea', value:ciText(c.gastos), ph:'Gastos evento | 47455247'}
+  ], onSave: async v => {
+    const data = {ingresos:ciParse(v.ing), gastos:ciParse(v.gas), at:new Date().toISOString()};
+    if (!data.ingresos.length && !data.gastos.length) { toast('Pegá al menos una línea.'); return; }
+    try { const {error} = await sb.from('adm_docs').upsert({col:'adm', id:'cierre2026', data}); if (error) throw error; ADM.adm = ADM.adm || {}; ADM.adm.cierre2026 = data; A.cierre = data; closeSheet(); render(); toast('Cierre guardado'); }
+    catch (e) { toast('No se pudo guardar.'); }
+  }});
+  setTimeout(() => document.querySelectorAll('#frm textarea').forEach(t => t.style.minHeight = '190px'), 0);
+}
+
 function eventoForm(){
   const ev = S.evento;
   openForm({title:'Portada y datos del evento', fields:[
@@ -2424,7 +2469,7 @@ function cfgForm(){
     {k:'capacidad', label:'Capacidad de la fiesta', type:'number', value:A.cfg.capacidad},
     {k:'precioEntrada', label:'Precio entrada fiesta ($)', type:'number', value:A.cfg.precioEntrada},
     {k:'precioInsc', label:'Precio inscripción por equipo ($)', type:'number', value:A.cfg.precioInsc}
-  ], onSave: async v => { try { await db.doc('adm/config').set(v); closeSheet(); toast('Ajustes guardados'); } catch (e) { toast('No se pudo guardar.'); } }});
+  ], onSave: async v => { try { await db.doc('adm/' + edKey('config')).set(v); closeSheet(); toast('Ajustes guardados'); } catch (e) { toast('No se pudo guardar.'); } }});
 }
 async function clearExamples(){
   let n = 0;
@@ -2653,6 +2698,8 @@ document.addEventListener('click', e => {
   else if (a === 'editcaja') cajaForm(A.caja.find(x => x.id === id));
   else if (a === 'cfg') cfgForm();
   else if (a === 'evform') eventoForm();
+  else if (a === 'ed') { ED = id; edFill(); adminTab = ED === '2026' ? 'cierre' : 'resumen'; saveUI(); render(); }
+  else if (a === 'cierreform') cierreForm();
   else if (a === 'preinsc') preinscOpen();
   else if (a === 'prereload') { PRE = {rows:null, loading:false, err:false}; render(); }
   else if (a === 'prexls') preXlsx();
@@ -2737,6 +2784,17 @@ function makeDb(){
   return {collection: col => ({doc: id => ref(col, id || newId()), add: d => up(col, newId(), d)}), doc: p => { const i = p.lastIndexOf('/'); return ref(p.slice(0, i), p.slice(i + 1)); }};
 }
 let ADM = {};
+/* Llena A con los datos de la edición elegida (sin volver a consultar la base). */
+function edFill(){
+  setCols();
+  const list = k => Object.entries(ADM[COL[k]] || {}).map(([id, d]) => Object.assign({id}, d));
+  A.insc = list('insc'); A.fiesta = list('fiesta'); A.caja = list('caja'); A.conv = list('conv');
+  const adm = ADM['adm'] || {};
+  A.equipo = (adm[edKey('equipo')] && adm[edKey('equipo')].areas) || [];
+  A.cfg = Object.assign({capacidad:0, precioEntrada:0, precioInsc:0}, adm[edKey('config')] || {});
+  A.prev = Object.assign({p1:0, p2:0, p3:0, p4:0, free:0}, adm[edKey('preventas')] || {});
+  A.cierre = adm.cierre2026 || null;
+}
 async function loadAdmin(){
   loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js').catch(() => {});
   if (!sb || !isAdmin) return;
@@ -2744,19 +2802,16 @@ async function loadAdmin(){
   if (error) { dbState = 'off'; render(); return; }
   ADM = {}; (data || []).forEach(r => { (ADM[r.col] = ADM[r.col] || {})[r.id] = r.data; });
   const list = k => Object.entries(ADM[COL[k]] || {}).map(([id, d]) => Object.assign({id}, d));
-  A.insc = list('insc'); A.fiesta = list('fiesta'); A.caja = list('caja'); A.conv = list('conv');
+  edFill();
   const adm = ADM['adm'] || {};
-  A.equipo = (adm.equipo && adm.equipo.areas) || [];
-  A.cfg = Object.assign({capacidad:0, precioEntrada:0, precioInsc:0}, adm.config || {});
-  A.prev = Object.assign({p1:0, p2:0, p3:0, p4:0, free:0}, adm.preventas || {});
   const r2 = await sb.from('admins').select('email').order('email'); admins = (r2.data || []).map(x => x.email);
   dbState = 'on'; render();
-  if (A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
+  if (ED === '2026' && A.conv.length && (CONV_ADD.some(g => !adm[g.key]) || CONV_SET.some(c => !adm[c.key]) || !adm.sync_conv_eq1)) convAdds(adm).then(async n => { n += await convSets(adm); if (n) await loadAdmin(); n = await syncAllOnce(adm); if (n) { toast('Convocatoria y Equipos sincronizados'); loadAdmin(); } });
   if (!window.__fixBusy) { window.__fixBusy = true; installCrests(adm).then(async () => { if (!adm.restore_esc1) await restoreCrests(); if (!adm.ej_arand2) await swapExample('ej_arand2', 'Jockey Rosario', 'aranduroga', 'Aranduroga'); if (!adm.ej_bmza2) await swapExample('ej_bmza2', 'Córdoba Athletic', 'bancomendoza', 'Banco Mendoza'); if (!adm.ej_pb) await swapExample('ej_pb', 'Pucará', 'palermobajo', 'Palermo Bajo'); if (!adm.fix_jsj) await fixJockeySJ(); if (!adm.drop_umza) await dropUniMza(); if (!adm.drop_umza2) await dropUniMza2(); if (adm.drop_umza) if (!adm.ej_estp) await swapAny('ej_estp', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'estudiantesp', 'Estudiantes (P)'); if (!adm.ej_jcr) await ensureJcr(); if (!adm.ej_unituc) await swapAny('ej_unituc', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], isUniTuc, 'Universitario (Tucumán)'); if (!adm.ej_curne) await swapAny('ej_curne', ['SIC', 'Los Tilos', 'Jockey Rosario', 'Córdoba Athletic', 'Pucará'], 'curne', 'CURNE'); if (!adm.grupo_c1) await rugbyTresGrupos(); if (!adm.grupo_d1) await grupoTucuman(); if (!adm.ej_bigua) await ensureTeam('ej_bigua', isBigua, 'Biguá'); if (!adm.ej_moby) await ensureTeam('ej_moby', isMoby, 'Moby Dick 7s'); if (!adm.ej_sfrc) await ensureTeam('ej_sfrc', isSfrc, 'Santa Fe RC'); if (!adm.rugby16) await rugby16(); if (!adm.esc_static1) await staticCrests(); if (!adm.mapa_v2) await mapaV2(); if (!adm.itin_v2) await itinV2(); if (!adm.itin_v3) await itinV3(); if (!adm.rugby_oficial1) await rugbyOficial(); if (!adm.futbol_oficial2) await futbolOficial(); if (!adm.futbol_conf1) await futbolConf(); if (!adm.futbol_swap1) await futbolSwap(); if (!adm.futbol_regl1) await futbolRegl(); if (!adm.futbol_v15) await futbol15(); if (!adm.futbol_late1) await futbolLate(); if (!adm.rugby_fin5) await rugbyFin5(); if (!adm.hockey_oficial1) await hockeyOficial(); if (!adm.hockey_regl2) await hockeyRegl(); if (!adm.hockey_munindu1) await hockeyMunindu(); if (!adm.hockey_fixph1) await hockeyFixPh(); if (!adm.nolive_all) { await sb.from('adm_docs').upsert({col:'adm', id:'rugby_nolive', data:{}}).then(() => {}, () => {}); await rugbyNoLive('nolive_all'); } await syncExample(); }).finally(() => { window.__fixBusy = false; }); }
   if (!adm.fix_arand) fixArand();
   else if (!adm.fix_avclean) sb.from('adm_docs').upsert({col:'adm', id:'fix_avclean', data:{at:new Date().toISOString()}}).then(r => { if (!r.error && (S.avisos || []).some(x => x.at < '2026-10-27T02:30:00Z')) avSave(list => list.filter(x => x.at >= '2026-10-27T02:30:00Z'), 'Avisos de prueba borrados'); });
-  if (A.conv.length && !adm.convfix_urba2026) fixUrba2026();
-  else if (A.conv.length && !adm.convfix_2) fixConv2();
+  if (ED === '2026' && A.conv.length && !adm.convfix_urba2026) fixUrba2026();
+  else if (ED === '2026' && A.conv.length && !adm.convfix_2) fixConv2();
 }
 let lastUpd = null;
 async function loadState(){
